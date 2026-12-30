@@ -11,7 +11,7 @@ from .config import MAX_STORAGE_BYTES
 from .db import get_db
 from .images import image_type
 from .models import Screenshot, Trade, User
-from .schemas import ImportIn, TradeIn, trade_out
+from .schemas import BACKTEST, ImportIn, TradeIn, trade_out
 from .security import current_user, now
 
 router = APIRouter(prefix="/api")
@@ -41,6 +41,8 @@ def _set_images(db: Session, user: User, trade: Trade, ids: list[uuid.UUID]) -> 
 def _save(db: Session, user: User, trade: Trade, body: TradeIn) -> dict:
     for key, value in body.model_dump(exclude={"images", "version"}).items():
         setattr(trade, key, value)
+    if trade.backtest:
+        trade.account = BACKTEST  # it can be edited, but never moved into the real results
     _set_images(db, user, trade, body.images)
     db.commit()
     db.refresh(trade)

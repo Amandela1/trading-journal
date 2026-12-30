@@ -21,8 +21,11 @@ from sqlalchemy.orm import Session, selectinload
 from .config import MAX_IMAGE_BYTES, MAX_IMAGES_PER_TRADE
 from .db import get_db
 from .images import EXTENSIONS, image_type
-from .models import Day, Notebook, Screenshot, Trade, User, Week
-from .schemas import DayFields, NotebookFields, TradeFields, UserSettings, WeekFields, day_out, notebook_out, settings_out, trade_fields, week_out
+from .models import Backtest, Day, Notebook, Screenshot, Trade, User, Week
+from .schemas import (
+    BACKTEST, BacktestFields, DayFields, NotebookFields, TradeFields, UserSettings, WeekFields,
+    backtest_out, day_out, floats, notebook_out, settings_out, trade_fields, week_out,
+)
 from .security import current_user
 
 router = APIRouter(prefix="/api/backup")
@@ -30,7 +33,7 @@ FORMAT = "trading-journal-backup"
 MAX_TRADES_FILE = 20 * 1024 * 1024
 COLUMNS = ["date", "time", "pair", "dir", "entry", "stop", "target", "exit", "lots", "size", "session", "plan",
            "emotion", "rating", "confluence", "reason", "mistakes", "lesson", "url", "setup", "scenario", "tags", "best",
-           "stop_move", "hit_later", "account", "money", "ended"]
+           "stop_move", "hit_later", "account", "money", "ended", "backtest"]
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -73,6 +76,7 @@ def _write_backup(db: Session, user: User, out: IO[bytes]) -> None:
             "days": [day_out(d) for d in db.scalars(select(Day).where(Day.user_id == user.id).order_by(Day.date))],
             "weeks": [week_out(w) for w in db.scalars(select(Week).where(Week.user_id == user.id).order_by(Week.monday))],
             "notebook": [notebook_out(n) for n in db.scalars(select(Notebook).where(Notebook.user_id == user.id).order_by(Notebook.updated_at))],
+            "backtests": [backtest_out(b) for b in db.scalars(select(Backtest).where(Backtest.user_id == user.id).order_by(Backtest.updated_at))],
             "settings": settings_out(user) if user.settings else None,
         }
         archive.writestr("trades.json", json.dumps(content, ensure_ascii=False, indent=1), zipfile.ZIP_DEFLATED)
@@ -109,9 +113,27 @@ def _check(raw: Any, number: int) -> TradeFields:
         raise _bad(f"Trade {number} in the file has a problem with “{field}”. Nothing was loaded.") from None
 
 
+def _backtest_id(db: Session, user: User, raw: Any) -> str:
+    """The backtest a trade belongs to. Another account's backtest gets an id of its own here, the same one every time."""
+    if not raw:
+        return ""
+    try:
+        old = uuid.UUID(str(raw))
+    except ValueError:
+        raise _bad("A backtest in that backup is damaged. Nothing was loaded.") from None
+    mine = db.scalar(select(Backtest.id).where(Backtest.id == old, Backtest.user_id == user.id))
+    return str(mine or uuid.uuid5(user.id, str(old)))
+
+
 def _in_order(number: int) -> dt.datetime:
     """Keeps trades from the same day in the order the file lists them."""
     return dt.datetime.now(dt.UTC) + dt.timedelta(milliseconds=number)
+
+
+def _placed(db: Session, user: User, fields: TradeFields, raw: dict) -> dict[str, Any]:
+    """A practice trade stays a practice trade, also when its backtest is not in the file."""
+    test = _backtest_id(db, user, raw.get("backtest"))
+    return fields.model_dump() | {"backtest": test} | ({"account": BACKTEST} if test else {})
 
 
 def _read_member(archive: zipfile.ZipFile, name: str, limit: int) -> bytes:
@@ -151,6 +173,15 @@ def _load_notes(db: Session, user: User, content: dict) -> int:
             have.add(page_id)
             db.add(Notebook(id=page_id, user_id=user.id, **NotebookFields.model_validate(raw).model_dump()))
             added += 1
+        have = set(db.scalars(select(Backtest.id).where(Backtest.user_id == user.id)))
+        for raw in content.get("backtests") or []:
+            test_id = uuid.UUID(_backtest_id(db, user, raw["id"]))
+            if test_id in have:
+                continue
+            have.add(test_id)
+            body = BacktestFields.model_validate(raw)
+            db.add(Backtest(id=test_id, user_id=user.id, **body.model_dump(exclude={"state"}), state=floats(body.state.model_dump())))
+            added += 1
         if content.get("settings") and not user.settings:
             user.settings = UserSettings.model_validate(content["settings"]).model_dump(mode="json")
     except (ValidationError, ValueError, KeyError, TypeError, AttributeError):
@@ -186,7 +217,7 @@ def _load_zip(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
                     existing.deleted_at = None
                     added += 1
                 continue
-            trade = Trade(id=trade_id, user_id=user.id, created_at=_in_order(number), **fields.model_dump())
+            trade = Trade(id=trade_id, user_id=user.id, created_at=_in_order(number), **_placed(db, user, fields, raw))
             db.add(trade)
             db.flush()
             names = raw.get("screenshots") or []
@@ -239,7 +270,7 @@ def _load_csv(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
             have[_key(fields)] -= 1
             skipped += 1
             continue
-        db.add(Trade(user_id=user.id, created_at=_in_order(number), **fields.model_dump()))
+        db.add(Trade(user_id=user.id, created_at=_in_order(number), **_placed(db, user, fields, raw)))
         added += 1
     return {"added": added, "skipped": skipped, "notes": 0}
 

@@ -9,7 +9,7 @@ from zoneinfo import available_timezones
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .config import MAX_IMAGES_PER_TRADE, settings
-from .models import Day, Notebook, Trade, User, Week
+from .models import Backtest, Day, Notebook, Trade, User, Week
 
 Price = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6, allow_inf_nan=False)]
 Result = Annotated[Decimal, Field(max_digits=18, decimal_places=6, allow_inf_nan=False)]  # can be a loss
@@ -23,7 +23,8 @@ Password = Annotated[str, Field(min_length=12, max_length=200)]
 
 PRICES = ("entry", "stop", "target", "exit", "lots", "size", "best", "money")
 TEXTS = ("time", "pair", "dir", "session", "plan", "emotion", "rating", "reason", "mistakes", "lesson", "url",
-         "setup", "scenario", "stop_move", "hit_later", "account", "ended")
+         "setup", "scenario", "stop_move", "hit_later", "account", "ended", "backtest")
+BACKTEST = "backtest"  # the account every backtest trade belongs to. It is never one of the accounts in the settings
 
 
 class TradeFields(BaseModel):
@@ -115,6 +116,79 @@ class CandleRange(BaseModel):
 
 class FeedKeyIn(BaseModel):
     key: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[A-Za-z0-9]*$")]
+
+
+Minute = Annotated[int, Field(ge=0, le=100_000_000)]  # since 1970, UTC
+Side = Literal["BUY", "SELL"]
+
+
+class Order(BaseModel):
+    """Waits until price reaches the entry. A limit is reached from the good side, a stop from the bad side."""
+
+    dir: Side
+    kind: Literal["limit", "stop"]
+    entry: Price
+    stop: Price
+    target: Price | None = None
+    lots: Price
+    placed: Minute
+
+
+class Position(BaseModel):
+    dir: Side
+    entry: Price
+    stop: Price  # as it was at the start, which is what R is measured from
+    guard: Price  # where the stop is now
+    target: Price | None = None
+    lots: Price
+    opened: Minute
+    best: Price
+    widened: bool = False  # the stop was moved further away
+
+
+class ChartView(BaseModel):
+    size: Literal[1, 5, 15, 60, 240, 1440] = 15
+    emas: list[Annotated[int, Field(ge=2, le=500)]] = Field(default_factory=lambda: [50, 200], max_length=3)
+    levels: bool = True  # the high and low of the day and the week before
+    lines: list[Price] = Field(default_factory=list, max_length=20)
+
+
+class BacktestState(BaseModel):
+    order: Order | None = None
+    position: Position | None = None
+    view: ChartView = Field(default_factory=ChartView)
+
+    @field_validator("position")
+    @classmethod
+    def _one_at_a_time(cls, value: Position | None, info: Any) -> Position | None:
+        if value and info.data.get("order"):
+            raise ValueError("A waiting order and an open trade can’t exist together")
+        return value
+
+
+class BacktestFields(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    name: Name
+    pair: PairName
+    started: Minute
+    at: Minute
+    balance: Price
+    risk: Price
+    size: Price
+    spread: Price | None = None
+    state: BacktestState = Field(default_factory=BacktestState)
+
+
+class BacktestStep(BaseModel):
+    """How far the backtest got and, if a trade closed on the way, that trade. Both are saved together or not at all."""
+
+    name: Name
+    at: Minute
+    risk: Price
+    state: BacktestState
+    version: int
+    trade: TradeFields | None = None
 
 
 class LoginIn(BaseModel):
@@ -232,6 +306,8 @@ class UserSettings(BaseModel):
     def _separate_accounts(cls, value: list[Account]) -> list[Account]:
         if len({a.id for a in value}) != len(value):
             raise ValueError("Two accounts have the same id")
+        if any(a.id == BACKTEST for a in value):
+            raise ValueError("That id belongs to the backtests")
         return value
 
     @field_validator("timezone")
@@ -310,3 +386,18 @@ def week_out(week: Week) -> dict[str, Any]:
 def notebook_out(page: Notebook) -> dict[str, Any]:
     return {"id": str(page.id), "title": page.title, "body": page.body, "pinned": page.pinned, "version": page.version,
             "updated_at": page.updated_at.isoformat()}
+
+
+def backtest_out(test: Backtest) -> dict[str, Any]:
+    return {"id": str(test.id), "name": test.name, "pair": test.pair, "started": test.started, "at": test.at, "balance": float(test.balance), "risk": float(test.risk),
+            "size": float(test.size), "spread": None if test.spread is None else float(test.spread), "version": test.version, "updated_at": test.updated_at.isoformat(),
+            "state": floats(BacktestState.model_validate(test.state).model_dump())}
+
+
+def floats(value: Any) -> Any:
+    """Decimals as plain numbers, all the way down, so they can be stored and sent as JSON."""
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, dict):
+        return {k: floats(v) for k, v in value.items()}
+    return [floats(v) for v in value] if isinstance(value, list) else value

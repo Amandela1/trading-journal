@@ -92,6 +92,7 @@ class Trade(Base):
     account: Mapped[str] = mapped_column(String(20), default="main", server_default="main")  # an account id from the settings
     money: Mapped[Decimal | None] = mapped_column(Price)  # the broker's real result, after costs
     ended: Mapped[str] = mapped_column(String(16), default="", server_default="")  # when it closed, on the user's clock
+    backtest: Mapped[str] = mapped_column(String(36), default="", server_default="")  # the id of the backtest it was taken in
     version: Mapped[int] = mapped_column(default=1)  # stops two devices overwriting each other
     created_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now(), onupdate=func.now())
@@ -156,6 +157,26 @@ class CandleDay(Base):
     hours: Mapped[bytes] = mapped_column(LargeBinary)  # the same day as hourly candles, for the bigger picture
     source: Mapped[str] = mapped_column(String(20))
     complete: Mapped[bool] = mapped_column(default=True)
+
+
+class Backtest(Base):
+    """A practice run over old candles. The trades taken in it are ordinary trades that carry its id."""
+
+    __tablename__ = "backtests"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    pair: Mapped[str] = mapped_column(String(20))
+    started: Mapped[int]  # both in minutes since 1970, UTC
+    at: Mapped[int]
+    balance: Mapped[Decimal] = mapped_column(Price)
+    risk: Mapped[Decimal] = mapped_column(Price)  # dollars for each trade
+    size: Mapped[Decimal] = mapped_column(Price)  # dollars per 1.00 move, for one lot
+    spread: Mapped[Decimal | None] = mapped_column(Price)
+    state: Mapped[dict] = mapped_column(JSONB, default=dict)  # the waiting order, the open trade and how the chart looks
+    version: Mapped[int] = mapped_column(default=1)
+    updated_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now(), onupdate=func.now())
 
 
 class Notebook(Base):

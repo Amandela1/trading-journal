@@ -8,8 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import Day, Notebook, User, Week
-from .schemas import DayIn, NotebookIn, WeekIn, day_out, notebook_out, settings_out, week_out
+from .models import Backtest, Day, Notebook, User, Week
+from .schemas import DayIn, NotebookIn, WeekIn, backtest_out, day_out, notebook_out, settings_out, week_out
 from .security import current_user, now
 from .trades import list_trades
 
@@ -27,6 +27,7 @@ def journal(user: User = Depends(current_user), db: Session = Depends(get_db)) -
         "days": [day_out(d) for d in db.scalars(select(Day).where(Day.user_id == user.id).order_by(Day.date))],
         "weeks": [week_out(w) for w in db.scalars(select(Week).where(Week.user_id == user.id).order_by(Week.monday))],
         "notebook": [notebook_out(n) for n in db.scalars(select(Notebook).where(Notebook.user_id == user.id).order_by(Notebook.updated_at.desc()))],
+        "backtests": [backtest_out(b) for b in db.scalars(select(Backtest).where(Backtest.user_id == user.id).order_by(Backtest.updated_at.desc()))],
     }
 
 
