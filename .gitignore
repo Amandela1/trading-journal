@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Your private data. Never commit backups.
+*.zip
+*.csv
+!demo/demo-trades.zip

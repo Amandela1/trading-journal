@@ -1,0 +1,110 @@
+"""Writes demo/demo-trades.zip: made-up trades with drawn charts, ready for "Load a backup".
+
+Run from the project folder: python demo/make_demo.py
+"""
+import datetime as dt
+import io
+import json
+import random
+import uuid
+import zipfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+OUT = Path(__file__).with_name("demo-trades.zip")
+WIDTH, HEIGHT, CANDLES = 1000, 500, 70
+PAIRS = {  # start price, typical stop distance, dollars per point for one lot, decimals
+    "XAUUSD": (3400.0, 12.0, 100, 2),
+    "XAGUSD": (40.0, 0.35, 5000, 3),
+    "NAS100": (22000.0, 90.0, 1, 1),
+}
+REASONS = {
+    "Yes": ["Liquidity swept above the range, then a clean break of structure. Entered on the pullback.",
+            "Higher time frame trend agreed. Waited for the candle to close before entering.",
+            "Price returned to the fair value gap and rejected it."],
+    "Partially": ["Good level, but entered before the candle closed.", "Right direction, but the stop was tighter than planned."],
+    "No": ["Chased the move after missing the first entry.", "Took it during news without a setup."],
+}
+LESSONS = {
+    "Yes": ["Waiting for the close gave a better entry.", "The plan works when I leave the trade alone.", "Clean setups do not need forcing."],
+    "Partially": ["Wait for the candle to close, every time.", "Give the stop the room the plan calls for."],
+    "No": ["If the entry is gone, the trade is gone.", "No setup, no trade."],
+}
+CONFLUENCE = ["Liquidity Sweep", "Break of Structure", "Change of Character", "Fair Value Gap", "Order Block", "Support/Resistance", "EMA", "Trend"]
+
+
+def chart(rng: random.Random, sign: int, entry: float, stop: float, target: float, exit_: float) -> bytes:
+    """A drawn candlestick chart with the entry, stop, target and exit marked. Not real market data."""
+    risk = abs(entry - stop)
+    turn = CANDLES * 2 // 3
+    path = [entry - sign * risk * 2.2]
+    for i in range(1, CANDLES + 1):
+        aim, left = (entry, turn - i) if i <= turn else (exit_, CANDLES - i)
+        path.append(path[-1] + (aim - path[-1]) / (left + 1) + rng.gauss(0, risk * 0.22) * (left > 0))
+    low = min(*path, stop, target) - risk * 0.4
+    high = max(*path, stop, target) + risk * 0.4
+
+    def y(price: float) -> float:
+        return HEIGHT - (price - low) / (high - low) * HEIGHT
+
+    image = Image.new("RGB", (WIDTH, HEIGHT), "#101215")
+    draw = ImageDraw.Draw(image)
+    step = (WIDTH - 40) / CANDLES
+    start = 20 + turn * step
+    for a, b, colour in ((entry, target, "#12301f"), (entry, stop, "#351a1b")):
+        top, bottom = sorted((y(a), y(b)))
+        draw.rectangle((start, top, WIDTH - 20, bottom), fill=colour)
+    for i in range(CANDLES):
+        x, a, b = 20 + i * step + step / 2, path[i], path[i + 1]
+        colour = "#4cc38a" if b >= a else "#ff8078"
+        wick = abs(rng.gauss(0, risk * 0.12))
+        draw.line((x, y(max(a, b) + wick), x, y(min(a, b) - wick)), fill=colour, width=2)
+        top, bottom = sorted((y(a), y(b)))
+        draw.rectangle((x - step * 0.32, top, x + step * 0.32, max(bottom, top + 2)), fill=colour)
+    draw.line((start, y(entry), WIDTH - 20, y(entry)), fill="#eeeeec", width=2)
+    out = io.BytesIO()
+    image.quantize(64).save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def main() -> None:
+    rng = random.Random(7)
+    day, trades = dt.date(2026, 1, 12), []
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as archive:
+        for number in range(36):
+            day += dt.timedelta(days=rng.choice((2, 3, 4, 5, 7)))
+            while day.weekday() > 4:
+                day += dt.timedelta(days=1)
+            pair = rng.choices(list(PAIRS), (6, 2, 2))[0]
+            base, distance, size, digits = PAIRS[pair]
+            plan = rng.choices(("Yes", "Partially", "No"), (6, 2, 2))[0]
+            emotion = rng.choice(("Calm", "Confident")) if plan == "Yes" else rng.choice(("Anxious", "FOMO", "Bored", "Calm"))
+            sign = rng.choice((1, -1))
+            planned = rng.choice((2.0, 2.5, 3.0)) if plan == "Yes" else rng.choice((1.2, 1.5, 2.0))
+            result = rng.choices((planned, 0.0, -1.0), {"Yes": (52, 13, 35), "Partially": (30, 20, 50), "No": (15, 15, 70)}[plan])[0]
+            entry = base * rng.uniform(0.94, 1.06)
+            risk = distance * rng.uniform(0.7, 1.3)
+            entry, stop, target, exit_ = (round(v, digits) for v in (entry, entry - sign * risk, entry + sign * risk * planned, entry + sign * risk * result))
+            lots = max(0.01, round(50 / (risk * size), 2))
+            trade_id = uuid.uuid5(uuid.NAMESPACE_URL, f"demo-trade-{number}")
+            names = []
+            if number % 3 != 1 or number >= 28:
+                names = [f"screenshots/{uuid.uuid5(trade_id, 'chart')}.png"]
+                archive.writestr(names[0], chart(rng, sign, entry, stop, target, exit_))
+            trades.append({
+                "id": str(trade_id), "date": day.isoformat(), "time": f"{rng.randint(9, 20):02d}:{rng.choice((5, 15, 30, 45)):02d}",
+                "pair": pair, "dir": "BUY" if sign > 0 else "SELL", "entry": entry, "stop": stop, "target": target, "exit": exit_,
+                "lots": lots, "size": size, "session": rng.choice(("London", "New York", "London/NY Overlap", "Asian")), "plan": plan,
+                "emotion": emotion, "rating": rng.choice({"Yes": ("A+", "A", "B"), "Partially": ("B", "C"), "No": ("C", "D")}[plan]),
+                "confluence": rng.sample(CONFLUENCE, rng.randint(3, 5) if plan == "Yes" else rng.randint(0, 2)),
+                "reason": rng.choice(REASONS[plan]), "mistakes": "" if plan == "Yes" else "Did not wait for the full setup.",
+                "lesson": rng.choice(LESSONS[plan]), "url": "", "screenshots": names,
+            })
+        content = {"format": "trading-journal-backup", "version": 1, "saved_at": "2026-12-30T00:00:00+00:00", "trades": trades}
+        archive.writestr("trades.json", json.dumps(content, indent=1))
+    print(f"{OUT.name}: {len(trades)} made-up trades, {OUT.stat().st_size // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

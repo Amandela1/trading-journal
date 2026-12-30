@@ -1,0 +1,14 @@
+# Lets Render set everything up from this file: New > Blueprint.
+services:
+  - type: web
+    name: trading-journal
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Render asks you for this. Paste the Neon connection string.
+      - key: SETUP_CODE
+        generateValue: true # Render makes it. Read it on the service's Environment page.
