@@ -40,6 +40,7 @@ SETTINGS = {
     "rules": {"max_risk": 75, "max_daily_loss": 75, "stop_wins": 1, "stop_losses": 1, "stop_breakevens": 2, "goal_days": 60},
     "own_rules": ["If the entry is gone, let it go.", "No trade ten minutes either side of big news."],
     "warnings": ["It almost looks like my setup.", "Just one more to win it back."],
+    "accounts": [{"id": "main", "name": "Main account", "kind": "real", "balance": 5000}, {"id": "test", "name": "Backtest, gap fill", "kind": "backtest", "balance": 5000}],
     "reminders": ["One good trade is a good day.", "Boring is what it feels like when it works."],
 }
 MISTAKES = {"Partially": ["Entered before confirmation", "Break-even too early"], "No": ["Chased a missed entry", "Traded the news", "Traded to win it back"]}
@@ -130,6 +131,7 @@ def main() -> None:
                     "perfect": "One planned trade, then away from the screen.", "actual": "One trade, as planned." if plan == "Yes" else "Got in too early.", "gap": "" if plan == "Yes" else "Patience.",
                 })
         content = {"format": "trading-journal-backup", "version": 2, "saved_at": "2026-12-30T00:00:00+00:00", "trades": trades, "settings": SETTINGS,
+                   "notebook": [{"id": str(uuid.UUID(int=99)), "title": "What moves gold", "body": "London open sets the direction more often than not.\n\nQuiet before big US news. Stay out ten minutes either side.", "pinned": True}],
                    "days": list({d["date"]: d for d in days}.values()), "weeks": [{"monday": "2026-07-06", "worked": "Waiting for the close.", "change": "Stop moving to break-even out of fear.", "focus": "One planned trade a day"}]}
         archive.writestr("trades.json", json.dumps(content, indent=1))
     print(f"{OUT.name}: {len(trades)} made-up trades, {OUT.stat().st_size // 1024} KB")

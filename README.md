@@ -2,17 +2,16 @@
 
 A trading journal that knows your rules. It tells you when to stop for the day, checks every trade against your own limits, and shows what breaking them costs.
 
-![Insights page with results, automatic findings and an equity curve](docs/insights.png)
+![Dashboard with result cards, a month calendar, a score chart and the latest trades](docs/dashboard.png)
 
 *Every trade shown here is made up. You can load the same demo data yourself.*
 
 ## What makes it different
 
-- **It answers "may I trade now?"** Set limits such as one win a day or $75 at risk, and the Today page says *You're clear to trade* or *You had your win. Get off the charts.*
+- **It answers "may I trade now?"** Set limits such as one win a day or $75 at risk, and the journal says *You're clear to trade* or *You had your win. Get off the charts.*
 - **It prices your rule breaks.** Trades that kept every rule are compared with trades that broke one, rule by rule.
 - **It measures trade management.** Add the best price a trade reached, and see how much profit you gave back, what you missed by leaving early, and what a fixed take profit would have made.
 - **It rewards staying out.** Clean days fill a string of beads towards your goal. A day without a trade counts.
-- **It works in R** (profit or loss divided by the amount risked), so a small trade and a large one can be compared fairly.
 
 | Today | The trade form, stopping a mistake |
 |---|---|
@@ -20,18 +19,22 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 
 ## Everything in it
 
+- **Dashboard:** ten cards and nine panels to choose from. Drag them into your own order. Count results in dollars, percent, R or pips, or hide every amount with one button.
+- **Import:** reads trade history from MetaTrader 4 and 5, TradingView, and most broker files in CSV, Excel or HTML. It shows what it read, spots trades you already logged, and never adds a trade twice.
+- **Accounts:** real money, demo, prop firm challenges with their targets and loss limits, and backtests that stay out of the real numbers.
 - **Today:** the plan before trading, the trades you will take, a checklist, a lot-size calculator that never risks more than your limit, and a three-question review.
-- **Calendar:** every day's result, with planned, reviewed and rule-breaking days marked.
+- **Daily journal and calendar:** every day's result, trades, plan and review, with a total for each week.
 - **Trades:** search, filters, chart screenshots by upload or paste, mistakes, lessons.
-- **Insights:** automatic findings, discipline score, results by mood, session, setup, weekday and more.
-- **Weekly review:** the week summed up for you, and one focus carried into the next.
-- **Playbook:** your setups, their checklists and how each one really performs.
-- **Accounts:** sign-up by invite code, open to anyone, or closed. Recovery codes instead of email.
-- **Your data stays yours:** one ZIP holds every trade, screenshot, plan and review, and loads back in.
+- **Insights:** automatic findings, discipline score, results by mood, session, hour, setup and more.
+- **Weekly review, playbook and notebook:** one focus for next week, how each setup really performs, and room for longer notes.
+- **Sign-up** by invite code, open to anyone, or closed. Recovery codes instead of email.
+- **Your data stays yours:** one ZIP holds every trade, screenshot, plan, review and note, and loads back in.
+
+![Import page showing the trades found in a MetaTrader report](docs/import.png)
 
 It works on a phone, in light or dark.
 
-<p><img src="docs/phone-today.png" width="230" alt="Today page on a phone"> <img src="docs/phone-calendar.png" width="230" alt="Calendar on a phone"> <img src="docs/phone-insights.png" width="230" alt="Insights on a phone"></p>
+<p><img src="docs/phone-dashboard.png" width="230" alt="Dashboard on a phone"> <img src="docs/phone-today.png" width="230" alt="Today page on a phone"> <img src="docs/phone-journal.png" width="230" alt="Daily journal on a phone"></p>
 
 ## How it is built
 
@@ -51,9 +54,11 @@ flowchart LR
 
 ### Decisions worth explaining
 
-- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js) and [`calc.js`](web/js/calc.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
+- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js) and [`broker.js`](web/js/broker.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
 - **Order matters.** "Stop after a win" depends on which trade came first. Trades logged without a time are placed by their session.
 - **Screenshots live in the database.** Free hosting wipes files saved next to the app on every restart. One database also means one backup.
+- **Broker files are read in the browser.** Only the trades you tick are sent. Each one gets an id worked out from the broker's own number, so loading a file twice changes nothing.
+- **The broker is right.** When a file has the real profit, it replaces the estimate and corrects the contract size.
 - **Two devices can't overwrite each other.** Trades, plans and reviews carry a version number, and saving an old version is refused.
 - **Loading a backup is all or nothing.** One damaged trade cancels the whole load.
 - **No email service.** A one-time recovery code replaces "we sent you a link", so there is nothing extra to run or pay for.
@@ -93,6 +98,8 @@ The tests erase the database they use, so they only run on one whose name ends i
 
 ## Limits
 
-- Trades are typed in by hand. There is no broker connection yet.
-- Profit and loss are estimates. They leave out spread, commission and swap.
+- Trades come from a file or are typed in. There is no live broker connection, trade replay or AI.
+- Backtests are recorded here, not run here. Replay the market in your charting tool and log the trades.
+- Without the broker's own number, profit and loss are estimates that leave out spread, commission and swap.
+- Deposits and withdrawals are not tracked, so percent is measured against the starting balance.
 - It needs an internet connection. Nothing is saved for offline use.
