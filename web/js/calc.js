@@ -11,6 +11,13 @@ export function pipSize(pair) {
   return /^[A-Z]{3}[/_-]?[A-Z]{3}$/.test(pair) && !/BTC|ETH|SOL|XRP/.test(pair) ? 0.0001 : 1;
 }
 
+const POINT_VALUES = {XAU: 100, XAG: 5000, NAS: 1};
+/** Dollars for one lot when price moves by 1.00, for the pairs most people trade. Null when it depends on the broker. */
+export function pointValue(pair) {
+  const name = pair.toUpperCase(), known = Object.keys(POINT_VALUES).find((k) => name.includes(k));
+  return known ? POINT_VALUES[known] : /^(EUR|GBP|AUD|NZD)[/_-]?USD$/.test(name) ? 100_000 : null;
+}
+
 // Closing within 0.05R of the entry is a break-even, since the spread moves the exit by a few cents.
 const EVEN = 0.05;
 

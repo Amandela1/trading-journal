@@ -1,7 +1,7 @@
 import {FIELDS, findTable, toTrades, twin} from '../broker.js';
 import {work} from '../calc.js';
 import {readRows} from '../files.js';
-import {accountOf, chosen, importTrades, store} from '../store.js';
+import {chosen, homeOf, importTrades, store} from '../store.js';
 import {attempt, button, day, field, fmt, go, h, input, maybe, plural, select, side, toast, tone, unsaved} from '../ui.js';
 
 const HELP = [
@@ -32,14 +32,14 @@ export function importPage() {
   /** Shows what was read, lets the columns be corrected, and adds only what is ticked. */
   const check = (table) => {
     const accounts = store.settings.accounts, first = toTrades(table, table.map), map = {...table.map};
-    const account = select(accounts.map((a) => [a.id, a.name]), chosen()?.id || accounts[0].id), shift = select(Array.from({length: 25}, (_, i) => { const n = i - 12; return [String(n), n ? `${n > 0 ? 'Add' : 'Take off'} ${plural(Math.abs(n), 'hour')}` : 'Same as my clock']; }), '0');
+    const account = select(accounts.map((a) => [a.id, a.name]), accounts.some((a) => a.id === chosen()?.id) ? chosen().id : accounts[0].id), shift = select(Array.from({length: 25}, (_, i) => { const n = i - 12; return [String(n), n ? `${n > 0 ? 'Add' : 'Take off'} ${plural(Math.abs(n), 'hour')}` : 'Same as my clock']; }), '0');
     const units = select([['lots', 'Lots'], ['units', 'Units']], first.units ? 'units' : 'lots'), order = first.sure ? null : select([['dmy', 'Day first, 31/12'], ['mdy', 'Month first, 12/31']], first.order);
     const columns = Object.entries(FIELDS).map(([key, name]) => { const node = select([['', 'Not in the file'], ...table.heading.map((text, i) => [String(i), text || `Column ${i + 1}`])], map[key] === undefined ? '' : String(map[key]), {onchange: () => { if (node.value === '') delete map[key]; else map[key] = Number(node.value); draw(); }}); return field(name, node); });
     const summary = h('div'), body = h('tbody'), message = h('p.bad', {role: 'alert'}), add = h('button.btn', {type: 'button', onclick: () => send()});
     let list = [];
     const count = () => { const n = list.filter((x) => x.on).length; add.textContent = n ? `Add ${plural(n, 'trade')}` : 'Nothing to add'; add.disabled = !n; };
     const draw = () => {
-      const read = toTrades(table, map, {account: account.value, shift: Number(shift.value), units: units.value === 'units', order: order?.value || null}), mine = store.trades.map((t) => ({...t, account: accountOf(t.account).id}));
+      const read = toTrades(table, map, {account: account.value, shift: Number(shift.value), units: units.value === 'units', order: order?.value || null}), mine = store.trades.map((t) => ({...t, account: homeOf(t).id}));
       list = read.trades.map((t) => { const same = twin(t, mine); return {t, same, on: !same}; });
       const twins = list.filter((x) => x.same).length, noStop = list.filter((x) => !x.t.stop).length, total = list.reduce((s, x) => s + (work(x.t).pnl || 0), 0);
       summary.replaceChildren(h('p', h('b', plural(list.length, 'trade')), ` found, ${fmt.usd(total)} in all.`, read.left ? ` ${plural(read.left, 'row')} left out, such as deposits and cancelled orders.` : ''),

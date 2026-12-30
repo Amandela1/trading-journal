@@ -1,11 +1,9 @@
 import {api} from '../api.js';
-import {lotSize, work} from '../calc.js';
-import {accountOf, check, chosen, deleteTrade, now, restoreTrade, saveTrade, store, today} from '../store.js';
+import {lotSize, pointValue, work} from '../calc.js';
+import {check, chosen, deleteTrade, homeOf, now, restoreTrade, saveTrade, store, TESTS, today} from '../store.js';
 import {area, attempt, button, field, fmt, go, h, hideMoney, input, numberIn, select, shortDay, toast, tone, unsaved} from '../ui.js';
 
 const CONFLUENCE = ['Liquidity Sweep', 'Break of Structure', 'Change of Character', 'Fair Value Gap', 'Order Block', 'Support/Resistance', 'EMA', 'Trend', 'Opening Candle', 'News'];
-const POINT_VALUES = {XAU: 100, XAG: 5000, NAS: 1};
-const usd = /^(EUR|GBP|AUD|NZD)[/_-]?USD$/;
 const NOT_PLANNED = 'Not in my plan';
 
 const pills = (options, chosen) => h('div.pills', [...new Set([...options, ...chosen])].map((o) => h('label', input('checkbox', o, {checked: chosen.includes(o)}), h('span', o))));
@@ -23,7 +21,7 @@ export function tradePage(id) {
   const current = id === 'new' ? null : store.trades.find((t) => t.id === id);
   if (id !== 'new' && !current) return h('div.page', h('h1', 'That trade is no longer here'), h('a', {href: '#/trades'}, 'See all trades'));
   const s = store.settings, stamp = now(), t = current || {date: stamp.slice(0, 10), time: stamp.slice(11, 16), pair: s.pair, lots: s.lots, size: null, confluence: [], tags: [], images: []};
-  const pointValue = (pair) => { const known = Object.keys(POINT_VALUES).find((k) => pair.toUpperCase().includes(k)); return known ? POINT_VALUES[known] : usd.test(pair.toUpperCase()) ? 100_000 : null; };
+  const practice = Boolean(current) && homeOf(current) === TESTS;
   let images = [...t.images], uploading = 0, alive = true;
 
   const f = {
@@ -34,7 +32,7 @@ export function tradePage(id) {
     plan: select([['', 'Choose'], 'Yes', 'Partially', 'No'], t.plan), rating: select([['', 'Choose'], 'A+', 'A', 'B', 'C', 'D'], t.rating),
     setup: select([['', 'None'], ...new Set([...s.setups.map((x) => x.name), t.setup].filter(Boolean))], t.setup),
     stop_move: select([['', 'Choose'], 'Not moved', 'To break-even', 'Into profit', 'Further away'], t.stop_move), hit_later: select([['', 'Not checked'], 'Yes', 'No'], t.hit_later),
-    account: select(s.accounts.map((a) => [a.id, a.name]), current ? accountOf(t.account).id : chosen()?.id || s.accounts[0].id), money: input('number', t.money, {min: null, inputMode: 'text'}),
+    account: select((practice ? [TESTS] : s.accounts).map((a) => [a.id, a.name]), current ? homeOf(t).id : s.accounts.some((a) => a.id === chosen()?.id) ? chosen().id : s.accounts[0].id), money: input('number', t.money, {min: null, inputMode: 'text'}),
     reason: area(t.reason), mistakes: area(t.mistakes), lesson: area(t.lesson), url: input('url', t.url, {maxLength: 500, placeholder: 'https://'}),
   };
   const scenario = select([]), confluence = pills(CONFLUENCE, t.confluence), tags = pills(s.tags, t.tags);
@@ -46,7 +44,7 @@ export function tradePage(id) {
     scenario.value = chosen;
   };
   const read = () => {
-    const out = {id: current?.id, images: [...images], confluence: picked(confluence), tags: picked(tags), scenario: scenario.value === NOT_PLANNED ? '' : scenario.value};
+    const out = {id: current?.id, backtest: current?.backtest || '', images: [...images], confluence: picked(confluence), tags: picked(tags), scenario: scenario.value === NOT_PLANNED ? '' : scenario.value};
     for (const key of ['entry', 'stop', 'target', 'exit', 'lots', 'size', 'best', 'money']) out[key] = numberIn(f[key]);
     for (const key of ['date', 'time', 'pair', 'dir', 'session', 'emotion', 'plan', 'rating', 'setup', 'stop_move', 'hit_later', 'reason', 'mistakes', 'lesson', 'url', 'account', 'ended']) out[key] = f[key].value.trim();
     out.pair = out.pair.toUpperCase();
@@ -96,7 +94,7 @@ export function tradePage(id) {
     alive = false; unsaved.dirty = false;
     const kept = !store.breaks.get(saved.id).length;
     toast(saved.exit === null ? 'Trade saved. Add the exit when it closes.' : kept ? 'Trade saved. You kept every rule.' : 'Trade saved. Honest entries are how this works.');
-    go(accountOf(saved.account).kind === 'backtest' ? '#/trades' : saved.date === today() ? '#/today' : `#/day/${saved.date}`);
+    go(homeOf(saved).kind === 'backtest' ? '#/trades' : saved.date === today() ? '#/today' : `#/day/${saved.date}`);
   };
   const remove = async () => {
     if (await attempt(removeButton, message, async () => { await deleteTrade(current.id); return true; })) {
@@ -114,7 +112,7 @@ export function tradePage(id) {
       update();
     },
     onpaste: (event) => { const files = [...(event.clipboardData?.files || [])]; if (files.some((x) => x.type.startsWith('image/'))) { event.preventDefault(); upload(files); } }},
-  h('section.sheet.stack', h('h2', 'The trade'), h('div.grid', field('Pair', f.pair), field('Side', f.dir), field('Entry', f.entry), field('Stop loss', f.stop), field('Take profit', f.target), field('Lots', f.lots, sizeHint), field('Date', f.date), field('Time', f.time), s.accounts.length > 1 ? field('Account', f.account) : null),
+  h('section.sheet.stack', h('h2', 'The trade'), h('div.grid', field('Pair', f.pair), field('Side', f.dir), field('Entry', f.entry), field('Stop loss', f.stop), field('Take profit', f.target), field('Lots', f.lots, sizeHint), field('Date', f.date), field('Time', f.time), s.accounts.length > 1 && !practice ? field('Account', f.account) : null),
     strip, alarm),
   h('section.sheet.stack', h('h2', 'Why you took it'), h('div.grid.two', field('Which scenario from your plan?', scenario), field('Followed the plan?', f.plan), field('Setup', f.setup, s.setups.length ? null : 'Add your setups on the Playbook page'), field('How you felt', f.emotion)),
     h('div', h('h3', 'What lined up'), confluence), field('In your own words', f.reason),
@@ -125,5 +123,5 @@ export function tradePage(id) {
   message, h('div.actions', saveButton, button('Close without saving', () => { if (unsaved.mayLeave()) history.length > 1 ? history.back() : go('#/today'); }), current ? removeButton : null));
   after.append(h('div.grid.two', field('Did you move the stop?', f.stop_move), field('Did price hit your target after you were out?', f.hit_later)), h('div', h('h3', 'What went wrong, if anything'), tags), h('div.grid.two', field('More about the mistake', f.mistakes), field('What did it teach you?', f.lesson)));
   drawScenarios(); drawShots(); update();
-  return h('div.page', h('header.title', h('h1', current ? `${current.pair}, ${shortDay(current.date)}` : 'Log a trade'), current?.dir ? h('a.btn2', {href: `#/replay/${current.id}`}, 'Replay this trade') : null), form, h('datalist', {id: 'pairs'}, ['XAUUSD', 'NAS100', 'XAGUSD', 'EURUSD', 'GBPUSD'].map((p) => h('option', {value: p}))));
+  return h('div.page', h('header.title', h('h1', current ? `${current.pair}, ${shortDay(current.date)}` : 'Log a trade'), current?.dir ? h('div.actions', current.backtest && store.backtests.some((b) => b.id === current.backtest) ? h('a.btn2', {href: `#/backtest/${current.backtest}`}, 'Open its backtest') : null, h('a.btn2', {href: `#/replay/${current.id}`}, 'Replay this trade')) : null), form, h('datalist', {id: 'pairs'}, ['XAUUSD', 'NAS100', 'XAGUSD', 'EURUSD', 'GBPUSD'].map((p) => h('option', {value: p}))));
 }

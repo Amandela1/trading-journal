@@ -16,7 +16,7 @@ const top = (...parts) => h('div.top', parts);
 const run = (n, word) => n ? `${word}${Math.abs(n) === 1 ? '' : 's'} ${n > 0 ? 'up' : 'down'}` : 'none yet';
 
 /** The small cards along the top. Each gets the summary and the unit, and gives back what goes inside. */
-const CARDS = {
+export const CARDS = {
   net: {name: 'Net result', draw: (s, u) => h('div', big(u.show(s.total), tone(s.total)), h('small', plural(s.n, 'closed trade')))},
   winrate: {name: 'Win rate', draw: (s) => [top(big(maybe(s.winRate, fmt.pct)), gauge([{value: s.wins, tone: 'good'}, {value: s.evens, tone: ''}, {value: s.losses, tone: 'bad'}], `${s.wins} won, ${s.evens} even, ${s.losses} lost`)), h('small', `${s.wins} won, ${s.evens} even, ${s.losses} lost`)]},
   factor: {name: 'Profit factor', draw: (s, u) => [top(big(maybe(s.factor, fmt.num)), ring(s.won, s.lost, `Won ${u.size(s.won)}, lost ${u.size(s.lost)}`)), h('small', s.factor === null ? 'needs a losing trade' : `${u.word} won for each ${u.word} lost`)]},

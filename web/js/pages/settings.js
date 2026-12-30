@@ -1,6 +1,6 @@
 import {api} from '../api.js';
 import {recoveryCode} from '../entry.js';
-import {accountOf, choose, load, restoreTrade, saveSettings, store} from '../store.js';
+import {choose, homeOf, load, restoreTrade, saveSettings, store} from '../store.js';
 import {area, attempt, button, day, field, h, input, linesIn, numberIn, plural, select, side, toast, unsaved} from '../ui.js';
 
 const block = (title, note, ...children) => h('section.sheet.stack', h('div', h('h2', title), note ? h('p.quiet', note) : null), children);
@@ -42,7 +42,7 @@ const KINDS = {real: 'Real money', demo: 'Demo', challenge: 'Prop firm challenge
 function accounts() {
   const list = store.settings.accounts.map((a) => ({...a})), box = h('div.stack'), message = h('p.bad', {role: 'alert'}), save = h('button.btn2', {type: 'submit'}, 'Save accounts');
   const draw = () => box.replaceChildren(...list.map((a, i) => {
-    const used = store.trades.filter((t) => accountOf(t.account).id === a.id).length, set = (key) => (event) => { a[key] = event.target.value === '' ? null : Number(event.target.value); };
+    const used = store.trades.filter((t) => homeOf(t).id === a.id).length, set = (key) => (event) => { a[key] = event.target.value === '' ? null : Number(event.target.value); };
     const name = input('text', a.name, {maxLength: 60, required: true, oninput: () => { a.name = name.value; }}), kind = select(Object.entries(KINDS), a.kind, {onchange: () => { a.kind = kind.value; draw(); }}), number = (key, label, hint) => field(label, input('number', a[key], {oninput: set(key)}), hint);
     return h('fieldset', h('legend', a.name || 'New account'), h('div.grid', field('Name', name), field('Kind', kind), number('balance', 'Starting balance ($)'), a.kind === 'challenge' ? [number('target', 'Profit target (%)'), number('daily_loss', 'Most lost in a day (%)'), number('total_loss', 'Most lost in all (%)'), field('Trading days needed', input('number', a.min_days, {step: '1', inputMode: 'numeric', oninput: set('min_days')}))] : null),
       a.kind === 'backtest' ? h('p.quiet', 'Trades here stay out of your real results, your calendar and your daily rules.') : null,

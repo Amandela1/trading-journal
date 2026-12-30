@@ -1,5 +1,6 @@
 import {api} from './api.js';
 import {showEntry} from './entry.js';
+import {backtestPage} from './pages/backtest.js';
 import {calendarPage} from './pages/calendar.js';
 import {dashboardPage} from './pages/dashboard.js';
 import {dayPage} from './pages/day.js';
@@ -19,7 +20,7 @@ import {$, h, toast, unsaved} from './ui.js';
 
 const isDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text || '') && !Number.isNaN(Date.parse(text));
 const PAGES = {
-  dashboard: dashboardPage, journal: journalPage, notebook: notebookPage, import: importPage, replay: replayPage,
+  dashboard: dashboardPage, journal: journalPage, notebook: notebookPage, import: importPage, replay: replayPage, backtest: backtestPage,
   today: () => dayPage(today()), day: (date) => isDate(date) ? dayPage(date) : dayPage(today()), calendar: calendarPage, trades: tradesPage, trade: (id) => tradePage(id || 'new'),
   insights: insightsPage, week: (date) => weekPage(isDate(date) ? date : null), playbook: () => playbookPage(), rules: () => rulesPage(), settings: settingsPage,
 };

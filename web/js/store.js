@@ -4,7 +4,7 @@ import {judge} from './rules.js';
 import {addDays, mondayOf, privacy, toast, unitFor} from './ui.js';
 
 export const store = {
-  ready: false, email: '', name: '', role: 'member', has_recovery: true, has_feed: false, settings: null, trades: [], days: new Map(), weeks: new Map(), notebook: [],
+  ready: false, email: '', name: '', role: 'member', has_recovery: true, has_feed: false, settings: null, trades: [], days: new Map(), weeks: new Map(), notebook: [], backtests: [],
   all: [],       // every trade of every account
   real: [],      // every trade except backtests, in order: what the daily rules look at
   results: [],   // the trades of the chosen account
@@ -25,15 +25,25 @@ export function greeting() {
 }
 
 const plannedDays = () => new Set([...store.days.values()].filter((d) => d.planned).map((d) => d.date));
-export const accountOf = (id) => store.settings.accounts.find((a) => a.id === id) || store.settings.accounts[0];
-/** The chosen account, or null when all of them are shown together. */
-export const chosen = () => store.settings.accounts.length === 1 ? store.settings.accounts[0] : store.settings.accounts.find((a) => a.id === store.account) || null;
+/** Every trade taken in a backtest lives here. It is never one of the accounts in the settings, so saving those can't lose it. */
+export const TESTS = {id: 'backtest', name: 'Backtests', kind: 'backtest', balance: null};
+const practised = (t) => Boolean(t.backtest) || t.account === TESTS.id;
+export const accounts = () => store.backtests.length || store.trades.some(practised) ? [...store.settings.accounts, TESTS] : store.settings.accounts;
+export const realAccounts = () => store.settings.accounts.filter((a) => a.kind !== 'backtest');
+export const accountOf = (id) => accounts().find((a) => a.id === id) || store.settings.accounts[0];
+/** The account a trade counts in. A practice trade can never count as a real one. */
+export const homeOf = (t) => practised(t) ? TESTS : accountOf(t.account);
+/** The chosen account, or null when several real ones are shown together. */
+export const chosen = () => {
+  const real = realAccounts();
+  return accounts().find((a) => a.id === store.account) || (real.length === 1 ? real[0] : accounts().length === 1 ? accounts()[0] : null);
+};
 export const isBacktest = () => chosen()?.kind === 'backtest';
 // Backtests can hold many trades on one day, so the limits for a real day do not apply to them.
 const backtestRules = () => ({...store.settings.rules, max_risk: null, max_daily_loss: null, stop_wins: null, stop_losses: null, stop_breakevens: null, plan_from: null});
 
 export function derive() {
-  const trades = store.trades.map((t) => ({...t, account: accountOf(t.account).id})), tests = store.settings.accounts.filter((a) => a.kind === 'backtest').map((a) => a.id);
+  const trades = store.trades.map((t) => ({...t, account: homeOf(t).id})), tests = accounts().filter((a) => a.kind === 'backtest').map((a) => a.id);
   store.real = withResults(trades.filter((t) => !tests.includes(t.account)));
   const {breaks, days} = judge(store.real, store.settings.rules, plannedDays());
   store.breaks = breaks;
@@ -50,15 +60,15 @@ export function derive() {
 
 /** Which rules a trade would break if it were saved as it stands in the form. */
 export function check(draft) {
-  const id = draft.id || 'draft', account = accountOf(draft.account), test = account.kind === 'backtest';
-  const others = store.trades.filter((t) => t.id !== id && (test ? accountOf(t.account).id === account.id : accountOf(t.account).kind !== 'backtest'));
+  const id = draft.id || 'draft', account = homeOf(draft), test = account.kind === 'backtest';
+  const others = store.trades.filter((t) => t.id !== id && (test ? homeOf(t).id === account.id : homeOf(t).kind !== 'backtest'));
   return judge(withResults([...others, {...draft, id}]), test ? backtestRules() : store.settings.rules, plannedDays()).breaks.get(id);
 }
 
 /** The starting balance of what is shown. Null until every account in it has one. */
 export function balance() {
-  const accounts = chosen() ? [chosen()] : store.settings.accounts.filter((a) => a.kind !== 'backtest');
-  return accounts.every((a) => a.balance) ? accounts.reduce((s, a) => s + a.balance, 0) : null;
+  const shown = chosen() ? [chosen()] : realAccounts();
+  return shown.every((a) => a.balance) ? shown.reduce((s, a) => s + a.balance, 0) : null;
 }
 export const unit = () => unitFor(store.settings.dashboard.unit, balance());
 
@@ -132,6 +142,25 @@ export async function importTrades(trades, progress) {
 export async function deleteTrade(id) {
   await api('DELETE', `/trades/${id}`);
   store.trades = store.trades.filter((t) => t.id !== id);
+  derive();
+}
+export async function startBacktest(fields) {
+  const made = await api('POST', '/backtests', fields);
+  store.backtests = [made, ...store.backtests];
+  derive();
+  return made;
+}
+/** Saves how far a backtest got, together with the trade that closed on the way. */
+export async function saveBacktest(id, step) {
+  const {backtest, trade} = await api('PUT', `/backtests/${id}`, step);
+  store.backtests = [backtest, ...store.backtests.filter((b) => b.id !== id)];
+  if (trade) put([trade]);
+  return {backtest, trade};
+}
+export async function deleteBacktest(id) {
+  await api('DELETE', `/backtests/${id}`);
+  store.backtests = store.backtests.filter((b) => b.id !== id);
+  store.trades = store.trades.filter((t) => t.backtest !== id);
   derive();
 }
 export async function restoreTrade(id) { put([await api('POST', `/trades/${id}/restore`)]); }

@@ -34,6 +34,8 @@ export function unpack(days) {
 
 // Four-hour and daily candles start at 17:00 in New York, when the trading day turns, as they do on OANDA and TradingView.
 const turn = (minute) => offsetAt(minute, 'America/New_York') + 7 * HOUR;
+/** The number of the trading day a minute belongs to. Sunday evening already counts as Monday. */
+export const tradingDay = (minute) => Math.floor((minute + turn(minute)) / DAY);
 export function bucket(minute, size) {
   if (size < 240) return Math.floor(minute / size) * size;
   const shift = turn(minute);
@@ -85,6 +87,11 @@ function follow(candles, at, t) {
 export function locate(candles, t, zone) {
   if (!t.dir || !t.entry) return null;
   const from = minuteOf(t.date, '', zone), stated = t.time ? minuteOf(t.date, t.time, zone) : null, ended = t.ended ? minuteOf(t.ended.slice(0, 10), t.ended.slice(11), zone) : null;
+  if (stated !== null && ended !== null && t.exit !== null) {  // both times are known, so nothing has to be worked out
+    const there = (minute, price) => candles.reduce((best, k, i) => holds(k, price) && Math.abs(k.t - minute) <= Math.max(2, k.step || 1) && (best === null || Math.abs(k.t - minute) < Math.abs(candles[best].t - minute)) ? i : best, null);
+    const entryAt = there(stated, t.entry), exitAt = there(ended, t.exit);
+    if (entryAt !== null && exitAt !== null && exitAt >= entryAt) return {entryAt, exitAt, sure: true, fits: true, choices: 1};
+  }
   const touches = [];
   for (let i = 0; i < candles.length; i += 1) {
     const k = candles[i];

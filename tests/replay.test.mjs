@@ -94,3 +94,11 @@ test('candles survive the way to the server and back', () => {
   assert.deepEqual(Object.keys(days), ['2026-11-10', '2026-11-11']);
   assert.deepEqual(unpack(days).map((k) => [utc(k.t), k.o, k.h, k.l, k.c]), [['2026-11-10T23:59', 1.10001, 1.1005, 1.0999, 1.1002], ['2026-11-11T00:00', 1.1002, 1.1003, 1.1, 1.1001]]);
 });
+
+test('two known times are used as they are', () => {
+  const candles = walk('2026-11-10T06:00', 4095, 4101, 4085, 4102, 4085, 4102, 4065), even = {...sell, exit: 4100}, guess = locate(candles, even, ZONE);
+  const later = candles.findIndex((k, i) => i > guess.exitAt + 5 && k.l <= 4100 && k.h >= 4100), ended = wallOf(candles[later].t, ZONE), time = wallOf(candles[guess.entryAt].t, ZONE).slice(11);
+  const spot = locate(candles, {...even, time, ended}, ZONE);
+  assert.deepEqual([spot.entryAt, spot.exitAt, spot.sure], [guess.entryAt, later, true]);
+  assert.notEqual(locate(candles, {...even, time: '09:00', ended}, ZONE).entryAt, 0, 'price was not there, so the time is not believed');
+});

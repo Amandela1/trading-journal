@@ -1,4 +1,4 @@
-import {accountOf, filtered, store, unit} from '../store.js';
+import {filtered, homeOf, realAccounts, store, unit} from '../store.js';
 import {both, button, day, go, h, hideMoney, input, plural, select, side, tone} from '../ui.js';
 import {viewBar} from '../viewbar.js';
 
@@ -15,11 +15,11 @@ export function tradesPage(open) {
   const draw = () => {
     filter.text = search.value; filter.show = show.value;
     const words = filter.text.toLowerCase().split(/\s+/).filter(Boolean);
-    const u = unit(), many = store.settings.accounts.length > 1 && store.account === 'all', found = filtered().toReversed().filter(test[filter.show]).filter((t) => { const all = [t.pair, side(t.dir), t.date, day(t.date), t.setup, t.scenario, t.reason, t.mistakes, t.lesson, t.emotion, t.session, ...t.tags, ...t.confluence].join(' ').toLowerCase(); return words.every((w) => all.includes(w)); });
+    const u = unit(), many = realAccounts().length > 1 && store.account === 'all', found = filtered().toReversed().filter(test[filter.show]).filter((t) => { const all = [t.pair, side(t.dir), t.date, day(t.date), t.setup, t.scenario, t.reason, t.mistakes, t.lesson, t.emotion, t.session, ...t.tags, ...t.confluence].join(' ').toLowerCase(); return words.every((w) => all.includes(w)); });
     list.replaceChildren(h('p.quiet', plural(found.length, 'trade')), h('ul.cards', found.map((t) => {
       const broken = store.breaks.get(t.id), [main, more] = both(t, u);
       return h('li', h('a', {href: `#/trade/${t.id}`}, t.images.length ? h('img', {src: `/api/screenshots/${t.images[0]}`, loading: 'lazy', alt: ''}) : h('span.nopic', 'No chart'),
-        h('span.main', h('b', `${side(t.dir)} ${t.pair}`), h('span.quiet', [day(t.date), many ? accountOf(t.account).name : '', t.setup, t.emotion].filter(Boolean).join(', ')), broken.length ? h('small.bad', hideMoney(broken[0].text), broken.length > 1 ? ` And ${broken.length - 1} more.` : '') : null, t.lesson ? h('span.lesson', t.lesson) : null),
+        h('span.main', h('b', `${side(t.dir)} ${t.pair}`), h('span.quiet', [day(t.date), many ? homeOf(t).name : '', t.setup, t.emotion].filter(Boolean).join(', ')), broken.length ? h('small.bad', hideMoney(broken[0].text), broken.length > 1 ? ` And ${broken.length - 1} more.` : '') : null, t.lesson ? h('span.lesson', t.lesson) : null),
         h('span.result', h('b', {class: tone(t.won)}, main), h('small', more))));
     })));
   };

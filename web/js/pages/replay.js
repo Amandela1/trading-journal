@@ -181,9 +181,9 @@ const pairOf = (t) => `${side(t.dir)} ${t.pair}`;
 function tradeReplay(id) {
   const saved = store.trades.find((x) => x.id === id);
   if (!saved) return h('div.page', h('h1', 'That trade is no longer here'), h('a', {href: '#/replay'}, 'See all replays'));
-  const t = {...store.all.find((x) => x.id === id)}, slot = h('div', h('p.quiet', {role: 'status'}, 'Loading the candles…')), list = store.results.filter((x) => x.dir), i = list.findIndex((x) => x.id === id), near = (x, text) => x ? h('a.btn2', {href: `#/replay/${x.id}`}, text) : null;
+  const t = {...store.all.find((x) => x.id === id)}, slot = h('div', h('p.quiet', {role: 'status'}, 'Loading the candles…')), list = (t.backtest ? store.all.filter((x) => x.backtest === t.backtest) : store.results).filter((x) => x.dir), i = list.findIndex((x) => x.id === id), near = (x, text) => x ? h('a.btn2', {href: `#/replay/${x.id}`}, text) : null;
   candlesFor(t).then((all) => slot.replaceChildren(all ? player(t, all) : noCandles(t)), (error) => slot.replaceChildren(noCandles(t, error.message)));
-  return h('div.page.board', h('header.title', h('div', h('h1', `${pairOf(t)}, ${shortDay(t.date)}`), h('p.quiet', `${t.exit === null ? `In at ${t.entry}` : `${t.entry} to ${t.exit}`}${t.setup ? `, ${t.setup}` : ''}`)), h('div.actions', near(list[i - 1], 'Trade before'), near(list[i + 1], 'Trade after'), h('a.btn2', {href: `#/trade/${id}`}, 'Open the trade'))), slot);
+  return h('div.page.board', h('header.title', h('div', h('h1', `${pairOf(t)}, ${shortDay(t.date)}`), h('p.quiet', `${t.exit === null ? `In at ${t.entry}` : `${t.entry} to ${t.exit}`}${t.setup ? `, ${t.setup}` : ''}`)), h('div.actions', i < 0 ? null : [near(list[i - 1], 'Trade before'), near(list[i + 1], 'Trade after')], h('a.btn2', {href: `#/trade/${id}`}, 'Open the trade'))), slot);
 }
 
 /** Runs through every trade that has candles and lists what the chart knows and the journal doesn't. */
