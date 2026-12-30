@@ -2,8 +2,8 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Numeric, String, Text, Uuid, func
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Numeric, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 Price = Numeric(18, 6)
@@ -20,7 +20,21 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True)  # always lower case
     password_hash: Mapped[str] = mapped_column(String(255))
+    name: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    role: Mapped[str] = mapped_column(String(10), default="member", server_default="member")  # or "owner"
+    recovery_hash: Mapped[str | None] = mapped_column(String(64))
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     created_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now())
+
+
+class Site(Base):
+    """One row: who may sign up."""
+
+    __tablename__ = "site"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    signup: Mapped[str] = mapped_column(String(10), default="invite")  # closed, invite or open
+    invite_code: Mapped[str] = mapped_column(String(40))
 
 
 class LoginSession(Base):
@@ -68,6 +82,12 @@ class Trade(Base):
     mistakes: Mapped[str] = mapped_column(Text, default="")
     lesson: Mapped[str] = mapped_column(Text, default="")
     url: Mapped[str] = mapped_column(String(500), default="")
+    setup: Mapped[str] = mapped_column(String(60), default="", server_default="")
+    scenario: Mapped[str] = mapped_column(String(120), default="", server_default="")  # from that day's plan
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)), default=list, server_default="{}")  # mistakes
+    best: Mapped[Decimal | None] = mapped_column(Price)  # best price reached while the trade was open
+    stop_move: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    hit_later: Mapped[str] = mapped_column(String(3), default="", server_default="")  # did the target hit after the exit?
     version: Mapped[int] = mapped_column(default=1)  # stops two devices overwriting each other
     created_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now(), onupdate=func.now())
@@ -79,6 +99,43 @@ class Trade(Base):
         CheckConstraint("dir in ('BUY', 'SELL', '')", name="ck_trades_dir"),
         Index("ix_trades_user_date", "user_id", "date"),
     )
+
+
+class Day(Base):
+    """The plan before trading and the review after it."""
+
+    __tablename__ = "days"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    date: Mapped[dt.date]
+    bias: Mapped[str] = mapped_column(String(10), default="")
+    levels: Mapped[str] = mapped_column(Text, default="")
+    news: Mapped[str] = mapped_column(Text, default="")
+    scenarios: Mapped[list] = mapped_column(JSONB, default=list)
+    perfect: Mapped[str] = mapped_column(Text, default="")
+    actual: Mapped[str] = mapped_column(Text, default="")
+    gap: Mapped[str] = mapped_column(Text, default="")
+    stayed_out: Mapped[bool] = mapped_column(default=False)
+    planned_at: Mapped[dt.datetime | None] = mapped_column(Moment)  # set once, when the plan is first written
+    reviewed_at: Mapped[dt.datetime | None] = mapped_column(Moment)
+    version: Mapped[int] = mapped_column(default=1)
+
+    __table_args__ = (UniqueConstraint("user_id", "date", name="uq_days_user_date"),)
+
+
+class Week(Base):
+    __tablename__ = "weeks"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    monday: Mapped[dt.date]
+    worked: Mapped[str] = mapped_column(Text, default="")
+    change: Mapped[str] = mapped_column(Text, default="")
+    focus: Mapped[str] = mapped_column(String(300), default="")
+    version: Mapped[int] = mapped_column(default=1)
+
+    __table_args__ = (UniqueConstraint("user_id", "monday", name="uq_weeks_user_monday"),)
 
 
 class Screenshot(Base):

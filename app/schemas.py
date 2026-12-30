@@ -4,19 +4,24 @@ import re
 import uuid
 from decimal import Decimal
 from typing import Annotated, Any, Literal
+from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from .config import MAX_IMAGES_PER_TRADE
-from .models import Trade
+from .config import MAX_IMAGES_PER_TRADE, settings
+from .models import Day, Trade, User, Week
 
 Price = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6, allow_inf_nan=False)]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Password = Annotated[str, Field(min_length=12, max_length=200)]
 
-PRICES = ("entry", "stop", "target", "exit", "lots", "size")
-TEXTS = ("time", "pair", "dir", "session", "plan", "emotion", "rating", "reason", "mistakes", "lesson", "url")
+PRICES = ("entry", "stop", "target", "exit", "lots", "size", "best")
+TEXTS = ("time", "pair", "dir", "session", "plan", "emotion", "rating", "reason", "mistakes", "lesson", "url",
+         "setup", "scenario", "stop_move", "hit_later")
 
 
 class TradeFields(BaseModel):
@@ -41,8 +46,14 @@ class TradeFields(BaseModel):
     mistakes: Note = ""
     lesson: Note = ""
     url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    setup: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
+    scenario: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    tags: list[Tag] = Field(default_factory=list, max_length=20)
+    best: Price | None = None
+    stop_move: Literal["Not moved", "To break-even", "Into profit", "Further away", ""] = ""
+    hit_later: Literal["Yes", "No", ""] = ""
 
-    @field_validator("confluence")
+    @field_validator("confluence", "tags")
     @classmethod
     def _no_repeats(cls, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))
@@ -76,8 +87,117 @@ class PasswordIn(BaseModel):
     new: Password
 
 
+class SignupIn(BaseModel):
+    name: Name
+    email: Email
+    password: Password
+    invite: str = Field("", max_length=100)
+
+
+class RecoverIn(BaseModel):
+    email: Email
+    code: str = Field(max_length=100)
+    password: Password
+
+
+class ConfirmIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
+class SiteIn(BaseModel):
+    signup: Literal["closed", "invite", "open"]
+    new_code: bool = False
+
+
+Limit = Annotated[int, Field(ge=1, le=50)]
+Money = Annotated[float, Field(gt=0, le=10_000_000, allow_inf_nan=False)]
+
+
+class Rules(BaseModel):
+    """The limits the journal can check by itself. None means the rule is off."""
+
+    max_risk: Money | None = None
+    max_daily_loss: Money | None = None
+    stop_wins: Limit | None = None
+    stop_losses: Limit | None = None
+    stop_breakevens: Limit | None = None
+    min_rr: Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)] | None = None
+    plan_from: dt.date | None = None  # from this date, trading without a written plan breaks a rule
+    goal_days: Annotated[int, Field(ge=7, le=120)] = 60
+
+
+class Setup(BaseModel):
+    name: Tag
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    steps: list[Line] = Field(default_factory=list, max_length=15)
+
+
+class UserSettings(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    timezone: str = settings.timezone
+    theme: Literal["system", "light", "dark"] = "system"
+    pair: Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, max_length=20)] = "XAUUSD"
+    lots: Money | None = 0.01
+    rules: Rules = Field(default_factory=Rules)
+    own_rules: list[Line] = Field(default_factory=list, max_length=40)
+    warnings: list[Line] = Field(default_factory=list, max_length=40)
+    reminders: list[Line] = Field(default_factory=list, max_length=40)
+    checklist: list[Line] = Field(max_length=20, default_factory=lambda: [
+        "The higher time frames agree with this trade", "The entry is confirmed by a candle close",
+        "My stop and target are set before I enter", "The risk is within my limit", "I feel calm, and I am not chasing",
+    ])
+    tags: list[Tag] = Field(max_length=40, default_factory=lambda: [
+        "Entered before confirmation", "Chased a missed entry", "Not really my setup", "Traded the news",
+        "Traded to win it back", "Added to a loser", "Break-even too early", "Did not protect profit", "Closed too early",
+    ])
+    setups: list[Setup] = Field(default_factory=list, max_length=30)
+    welcomed: bool = False
+
+    @field_validator("timezone")
+    @classmethod
+    def _real_timezone(cls, value: str) -> str:
+        if value not in available_timezones():
+            raise ValueError("Unknown time zone")
+        return value
+
+
+class Scenario(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    then: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+
+
+class DayFields(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bias: Literal["Bullish", "Bearish", "Neutral", ""] = ""
+    levels: Note = ""
+    news: Note = ""
+    scenarios: list[Scenario] = Field(default_factory=list, max_length=8)
+    perfect: Note = ""
+    actual: Note = ""
+    gap: Note = ""
+    stayed_out: bool = False
+
+
+class DayIn(DayFields):
+    version: int | None = None
+
+
+class WeekFields(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    worked: Note = ""
+    change: Note = ""
+    focus: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+
+
+class WeekIn(WeekFields):
+    version: int | None = None
+
+
 def trade_fields(trade: Trade) -> dict[str, Any]:
-    out: dict[str, Any] = {"date": trade.date.isoformat(), "confluence": list(trade.confluence)}
+    out: dict[str, Any] = {"date": trade.date.isoformat(), "confluence": list(trade.confluence), "tags": list(trade.tags)}
     out.update({k: getattr(trade, k) for k in TEXTS})
     for key in PRICES:
         value = getattr(trade, key)
@@ -91,3 +211,17 @@ def trade_out(trade: Trade) -> dict[str, Any]:
         "version": trade.version,
         "images": [str(s.id) for s in trade.screenshots],
     }
+
+
+def settings_out(user: User) -> dict[str, Any]:
+    return UserSettings.model_validate(user.settings or {}).model_dump(mode="json")
+
+
+def day_out(day: Day) -> dict[str, Any]:
+    return {key: getattr(day, key) for key in DayFields.model_fields} | {
+        "date": day.date.isoformat(), "version": day.version, "planned": day.planned_at is not None, "reviewed": day.reviewed_at is not None,
+    }
+
+
+def week_out(week: Week) -> dict[str, Any]:
+    return {key: getattr(week, key) for key in WeekFields.model_fields} | {"monday": week.monday.isoformat(), "version": week.version}

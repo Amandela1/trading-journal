@@ -42,3 +42,6 @@ MAX_JSON_BYTES = 256 * 1024
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_IMPORT_BYTES = 100 * 1024 * 1024
 MAX_IMAGES_PER_TRADE = 12
+MAX_STORAGE_BYTES = int(os.environ.get("MAX_STORAGE_MB", "60")) * 1024 * 1024  # screenshots, for each user
+MAX_USERS = int(os.environ.get("MAX_USERS", "200"))
+MAX_SIGNUPS_PER_HOUR = 20

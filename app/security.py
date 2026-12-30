@@ -47,9 +47,9 @@ def code_matches(code: str) -> bool:
     return hmac.compare_digest(code.strip().encode(), settings.setup_code.encode())
 
 
-def check_not_blocked(db: Session, key: str) -> None:
+def check_not_blocked(db: Session, key: str, limit: int = MAX_FAILURES) -> None:
     failures = db.scalar(select(func.count()).where(FailedAttempt.key == key, FailedAttempt.at > now() - WINDOW))
-    if failures >= MAX_FAILURES:
+    if failures >= limit:
         raise HTTPException(429, "Too many wrong tries. Wait 15 minutes, then try again.")
 
 
@@ -63,7 +63,8 @@ def clear_failures(db: Session, key: str) -> None:
     db.execute(delete(FailedAttempt).where(FailedAttempt.key == key))
 
 
-def _token_hash(token: str) -> str:
+def digest(token: str) -> str:
+    """For long random codes only. Passwords use hash_password."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -73,19 +74,23 @@ def _set_cookie(response: Response, token: str) -> None:
     )
 
 
+def clear_cookie(response: Response) -> None:
+    response.delete_cookie(COOKIE, path="/", httponly=True, secure=settings.production, samesite="lax")
+
+
 def start_session(db: Session, response: Response, user: User) -> None:
     token = secrets.token_urlsafe(32)
     db.execute(delete(LoginSession).where(LoginSession.expires_at < now()))
-    db.add(LoginSession(token_hash=_token_hash(token), user_id=user.id, expires_at=now() + dt.timedelta(days=SESSION_DAYS)))
+    db.add(LoginSession(token_hash=digest(token), user_id=user.id, expires_at=now() + dt.timedelta(days=SESSION_DAYS)))
     db.commit()
     _set_cookie(response, token)
 
 
 def end_session(db: Session, request: Request, response: Response) -> None:
     if token := request.cookies.get(COOKIE):
-        db.execute(delete(LoginSession).where(LoginSession.token_hash == _token_hash(token)))
+        db.execute(delete(LoginSession).where(LoginSession.token_hash == digest(token)))
         db.commit()
-    response.delete_cookie(COOKIE, path="/", httponly=True, secure=settings.production, samesite="lax")
+    clear_cookie(response)
 
 
 def end_all_sessions(db: Session, user: User) -> None:
@@ -94,7 +99,7 @@ def end_all_sessions(db: Session, user: User) -> None:
 
 def current_user(request: Request, response: Response, db: Session = Depends(get_db)) -> User:
     token = request.cookies.get(COOKIE)
-    session = db.get(LoginSession, _token_hash(token)) if token else None
+    session = db.get(LoginSession, digest(token)) if token else None
     if session is None or session.expires_at < now():
         raise HTTPException(401, "Please log in.")
     # Stay logged in while the journal is being used.

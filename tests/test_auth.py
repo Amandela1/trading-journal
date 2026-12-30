@@ -28,7 +28,7 @@ def test_setup_then_login(anon):
     assert r.json() == {"email": "me@example.com"}
     cookie = r.headers["set-cookie"]
     assert cookie.startswith("__Host-journal=") and all(x in cookie for x in ("HttpOnly", "Secure", "SameSite=lax", "Path=/"))
-    assert anon.get("/api/me").json() == {"email": "me@example.com", "needs_setup": False, "timezone": "Africa/Addis_Ababa"}
+    assert anon.get("/api/me").json() == {"email": "me@example.com", "needs_setup": False, "signup": "invite"}
 
     other = new_client()
     assert other.get("/api/me").json()["needs_setup"] is False

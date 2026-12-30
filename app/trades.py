@@ -3,9 +3,10 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from .config import MAX_STORAGE_BYTES
 from .db import get_db
 from .images import image_type
 from .models import Screenshot, Trade, User
@@ -95,6 +96,9 @@ def _store_screenshot(db: Session, user: User, data: bytes) -> str:
     db.execute(delete(Screenshot).where(
         Screenshot.user_id == user.id, Screenshot.trade_id.is_(None), Screenshot.created_at < now() - KEEP_UNUSED_IMAGES
     ))
+    used = db.scalar(select(func.coalesce(func.sum(func.length(Screenshot.data)), 0)).where(Screenshot.user_id == user.id))
+    if used + len(data) > MAX_STORAGE_BYTES:
+        raise HTTPException(413, "Your screenshot space is full. Remove some old screenshots first.")
     shot = Screenshot(id=uuid.uuid4(), user_id=user.id, content_type=kind, data=data)
     db.add(shot)
     db.commit()

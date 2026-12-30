@@ -3,7 +3,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from . import security
-from .config import settings
+from .accounts import get_site
 from .db import get_db
 from .models import User
 from .schemas import LoginIn, PasswordIn, SetupIn
@@ -17,11 +17,8 @@ def me(request: Request, response: Response, db: Session = Depends(get_db)) -> d
         email = security.current_user(request, response, db).email
     except HTTPException:
         email = None
-    return {
-        "email": email,
-        "needs_setup": email is None and not db.scalar(select(func.count()).select_from(User)),
-        "timezone": settings.timezone,
-    }
+    needs_setup = email is None and not db.scalar(select(func.count()).select_from(User))
+    return {"email": email, "needs_setup": needs_setup, "signup": "closed" if needs_setup else get_site(db).signup}
 
 
 @router.post("/setup")
@@ -34,13 +31,13 @@ def setup(body: SetupIn, response: Response, db: Session = Depends(get_db)) -> d
 
     password_hash = security.hash_password(body.password)
     db.execute(text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"))  # two devices setting up at once
-    user = db.scalar(select(User))
+    user = db.scalar(select(User).where(User.role == "owner"))
     if user is None:
-        user = User(email=body.email, password_hash=password_hash)
+        user = User(email=body.email, password_hash=password_hash, role="owner", settings={})
         db.add(user)
         db.flush()
     elif user.email != body.email:
-        raise HTTPException(409, "This journal already has an account with a different email.")
+        raise HTTPException(409, "The owner’s account uses a different email.")
     else:
         user.password_hash = password_hash
         security.end_all_sessions(db, user)

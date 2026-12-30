@@ -43,7 +43,7 @@ def test_two_devices_cannot_overwrite_each_other(client, trade):
 @pytest.mark.parametrize("change", [
     {"entry": None}, {"entry": 0}, {"entry": -5}, {"entry": "abc"}, {"entry": "NaN"}, {"stop": "Infinity"}, {"date": ""}, {"date": "2026-02-30"},
     {"time": "25:00"}, {"pair": ""}, {"pair": "<script>"}, {"dir": "LONG"}, {"plan": "maybe"}, {"rating": "Z"}, {"url": "javascript:alert(1)"},
-    {"confluence": ["x"] * 21}, {"lesson": "x" * 10_001}, {"images": ["not-an-id"]},
+    {"confluence": ["x"] * 21}, {"lesson": "x" * 10_001}, {"images": ["not-an-id"]}, {"best": -1}, {"stop_move": "Up"}, {"hit_later": "Maybe"}, {"tags": ["x" * 61]},
 ])
 def test_bad_values_are_refused(client, trade, change):
     r = client.post("/api/trades", json=trade | change)
@@ -86,7 +86,7 @@ def test_users_cannot_reach_each_other(client, trade):
     assert other.get(f"/api/screenshots/{shot}").status_code == 404
     assert other.post("/api/trades", json=trade | {"images": [shot]}).status_code == 422
     # Loading my backup gives them their own copy and leaves mine alone.
-    assert other.post("/api/backup", content=client.get("/api/backup").content).json() == {"added": 1, "skipped": 0}
+    assert other.post("/api/backup", content=client.get("/api/backup").content).json() == {"added": 1, "skipped": 0, "notes": 0}
     assert other.get("/api/trades").json()[0]["id"] != mine["id"]
     assert client.get("/api/trades").json() == [mine]
 

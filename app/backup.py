@@ -21,15 +21,16 @@ from sqlalchemy.orm import Session, selectinload
 from .config import MAX_IMAGE_BYTES, MAX_IMAGES_PER_TRADE
 from .db import get_db
 from .images import EXTENSIONS, image_type
-from .models import Screenshot, Trade, User
-from .schemas import TradeFields, trade_fields
+from .models import Day, Screenshot, Trade, User, Week
+from .schemas import DayFields, TradeFields, UserSettings, WeekFields, day_out, settings_out, trade_fields, week_out
 from .security import current_user
 
 router = APIRouter(prefix="/api/backup")
 FORMAT = "trading-journal-backup"
 MAX_TRADES_FILE = 20 * 1024 * 1024
 COLUMNS = ["date", "time", "pair", "dir", "entry", "stop", "target", "exit", "lots", "size", "session", "plan",
-           "emotion", "rating", "confluence", "reason", "mistakes", "lesson", "url"]
+           "emotion", "rating", "confluence", "reason", "mistakes", "lesson", "url", "setup", "scenario", "tags", "best",
+           "stop_move", "hit_later"]
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -65,7 +66,12 @@ def _write_backup(db: Session, user: User, out: IO[bytes]) -> None:
                 db.expire(shot, ["data"])  # one picture in memory at a time
             rows.append({"id": str(t.id), **fields, "screenshots": names})
             sheet.writerow([_csv_cell(fields[c]) for c in COLUMNS] + _results(t))
-        content = {"format": FORMAT, "version": 1, "saved_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), "trades": rows}
+        content = {
+            "format": FORMAT, "version": 2, "saved_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), "trades": rows,
+            "days": [day_out(d) for d in db.scalars(select(Day).where(Day.user_id == user.id).order_by(Day.date))],
+            "weeks": [week_out(w) for w in db.scalars(select(Week).where(Week.user_id == user.id).order_by(Week.monday))],
+            "settings": settings_out(user) if user.settings else None,
+        }
         archive.writestr("trades.json", json.dumps(content, ensure_ascii=False, indent=1), zipfile.ZIP_DEFLATED)
         archive.writestr("trades.csv", "\ufeff" + table.getvalue(), zipfile.ZIP_DEFLATED)
 
@@ -116,6 +122,31 @@ def _read_member(archive: zipfile.ZipFile, name: str, limit: int) -> bytes:
     return data
 
 
+def _load_notes(db: Session, user: User, content: dict) -> int:
+    """Daily and weekly notes for dates that have none yet, and the rules if none are set."""
+    added = 0
+    try:
+        for model, schema, key, name in ((Day, DayFields, "date", "days"), (Week, WeekFields, "monday", "weeks")):
+            have = set(db.scalars(select(getattr(model, key)).where(model.user_id == user.id)))
+            for raw in content.get(name) or []:
+                date = dt.date.fromisoformat(raw[key])
+                if date in have:
+                    continue
+                item = model(user_id=user.id, **{key: date}, **schema.model_validate(raw).model_dump())
+                if model is Day:
+                    moment = dt.datetime.combine(date, dt.time(), dt.UTC)
+                    item.planned_at = moment if raw.get("planned") else None
+                    item.reviewed_at = moment if raw.get("reviewed") else None
+                have.add(date)
+                db.add(item)
+                added += 1
+        if content.get("settings") and not user.settings:
+            user.settings = UserSettings.model_validate(content["settings"]).model_dump(mode="json")
+    except (ValidationError, ValueError, KeyError, TypeError, AttributeError):
+        raise _bad("The plans or reviews in that backup are damaged. Nothing was loaded.") from None
+    return added
+
+
 def _load_zip(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
     with zipfile.ZipFile(file) as archive:
         try:
@@ -134,16 +165,17 @@ def _load_zip(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
             except ValueError:
                 trade_id = uuid.uuid4()
             existing = db.get(Trade, trade_id)
-            if existing and existing.user_id == user.id:
+            if existing and existing.user_id != user.id:  # someone else's backup: same trade, own id
+                trade_id = uuid.uuid5(user.id, str(trade_id))
+                existing = db.get(Trade, trade_id)
+            if existing:
                 if existing.deleted_at is None:
                     skipped += 1
                 else:
                     existing.deleted_at = None
                     added += 1
                 continue
-            trade = Trade(
-                id=uuid.uuid4() if existing else trade_id, user_id=user.id, created_at=_in_order(number), **fields.model_dump()
-            )
+            trade = Trade(id=trade_id, user_id=user.id, created_at=_in_order(number), **fields.model_dump())
             db.add(trade)
             db.flush()
             names = raw.get("screenshots") or []
@@ -159,7 +191,8 @@ def _load_zip(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
                 db.flush()
                 db.expunge(shot)
             added += 1
-    return {"added": added, "skipped": skipped}
+        notes = _load_notes(db, user, content)
+    return {"added": added, "skipped": skipped, "notes": notes}
 
 
 def _key(t: Any) -> tuple:
@@ -185,8 +218,9 @@ def _load_csv(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
             if value.startswith("'") and value[1:].startswith(FORMULA_START):
                 value = value[1:]
             raw[column] = value
-        raw["confluence"] = [part.strip() for part in raw["confluence"].split(",") if part.strip()]
-        for column in ("stop", "target", "exit", "lots", "size"):
+        for column in ("confluence", "tags"):
+            raw[column] = [part.strip() for part in raw[column].split(",") if part.strip()]
+        for column in ("stop", "target", "exit", "lots", "size", "best"):
             raw[column] = raw[column] or None
         fields = _check(raw, number)
         if have[_key(fields)] > 0:
@@ -195,7 +229,7 @@ def _load_csv(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
             continue
         db.add(Trade(user_id=user.id, created_at=_in_order(number), **fields.model_dump()))
         added += 1
-    return {"added": added, "skipped": skipped}
+    return {"added": added, "skipped": skipped, "notes": 0}
 
 
 def _load(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:

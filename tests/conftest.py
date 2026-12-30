@@ -30,7 +30,7 @@ def tables():
 @pytest.fixture(autouse=True)
 def empty():
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE users, failed_attempts RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE users, failed_attempts, site RESTART IDENTITY CASCADE"))
 
 
 def new_client() -> TestClient:
