@@ -21,7 +21,7 @@ CHANGED = "This was changed on another device after you opened it."
 @router.get("/journal")
 def journal(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return {
-        "email": user.email, "name": user.name, "role": user.role, "has_recovery": user.recovery_hash is not None,
+        "email": user.email, "name": user.name, "role": user.role, "has_recovery": user.recovery_hash is not None, "has_feed": bool(user.feed_key),
         "settings": settings_out(user),
         "trades": list_trades(False, user, db),
         "days": [day_out(d) for d in db.scalars(select(Day).where(Day.user_id == user.id).order_by(Day.date))],

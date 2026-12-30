@@ -86,7 +86,7 @@ def import_trades(body: ImportIn, user: User = Depends(current_user), db: Sessio
         if old is None:
             added.append(Trade(id=trade_id, user_id=user.id, **fields))
         elif old.deleted_at is None and old.exit is None and fields["exit"] is not None:
-            old.exit, old.money = fields["exit"], fields["money"]
+            old.exit, old.money, old.ended = fields["exit"], fields["money"], old.ended or fields["ended"]
             old.stop, old.target = old.stop or fields["stop"], old.target or fields["target"]
             old.version += 1
             closed.append(old)

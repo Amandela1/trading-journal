@@ -5,13 +5,13 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from .config import MAX_IMAGE_BYTES, MAX_IMPORT_BYTES, MAX_JSON_BYTES, settings
+from .config import MAX_CANDLE_BYTES, MAX_IMAGE_BYTES, MAX_IMPORT_BYTES, MAX_JSON_BYTES, settings
 
 CSP = "; ".join([
     "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'",
     "connect-src 'self'", "manifest-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
 ])
-SIZE_LIMITS = {"/api/screenshots": MAX_IMAGE_BYTES, "/api/backup": MAX_IMPORT_BYTES}
+SIZE_LIMITS = {"/api/screenshots": MAX_IMAGE_BYTES, "/api/backup": MAX_IMPORT_BYTES, "/api/candles": MAX_CANDLE_BYTES}
 
 
 def _from_another_site(headers: Headers) -> bool:

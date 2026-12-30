@@ -24,6 +24,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(10), default="member", server_default="member")  # or "owner"
     recovery_hash: Mapped[str | None] = mapped_column(String(64))
     settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    feed_key: Mapped[str | None] = mapped_column(String(100))  # the user's own Twelve Data key, never sent back
     created_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now())
 
 
@@ -90,6 +91,7 @@ class Trade(Base):
     hit_later: Mapped[str] = mapped_column(String(3), default="", server_default="")  # did the target hit after the exit?
     account: Mapped[str] = mapped_column(String(20), default="main", server_default="main")  # an account id from the settings
     money: Mapped[Decimal | None] = mapped_column(Price)  # the broker's real result, after costs
+    ended: Mapped[str] = mapped_column(String(16), default="", server_default="")  # when it closed, on the user's clock
     version: Mapped[int] = mapped_column(default=1)  # stops two devices overwriting each other
     created_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now(), onupdate=func.now())
@@ -138,6 +140,22 @@ class Week(Base):
     version: Mapped[int] = mapped_column(default=1)
 
     __table_args__ = (UniqueConstraint("user_id", "monday", name="uq_weeks_user_monday"),)
+
+
+class CandleDay(Base):
+    """One day (UTC) of candles for one pair, packed small. Belongs to one user, as market data may not be shared."""
+
+    __tablename__ = "candle_days"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    pair: Mapped[str] = mapped_column(String(20), primary_key=True)
+    day: Mapped[dt.date] = mapped_column(primary_key=True)
+    step: Mapped[int]  # minutes in one candle
+    digits: Mapped[int]
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    hours: Mapped[bytes] = mapped_column(LargeBinary)  # the same day as hourly candles, for the bigger picture
+    source: Mapped[str] = mapped_column(String(20))
+    complete: Mapped[bool] = mapped_column(default=True)
 
 
 class Notebook(Base):

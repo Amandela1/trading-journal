@@ -23,7 +23,7 @@ Password = Annotated[str, Field(min_length=12, max_length=200)]
 
 PRICES = ("entry", "stop", "target", "exit", "lots", "size", "best", "money")
 TEXTS = ("time", "pair", "dir", "session", "plan", "emotion", "rating", "reason", "mistakes", "lesson", "url",
-         "setup", "scenario", "stop_move", "hit_later", "account")
+         "setup", "scenario", "stop_move", "hit_later", "account", "ended")
 
 
 class TradeFields(BaseModel):
@@ -56,6 +56,7 @@ class TradeFields(BaseModel):
     hit_later: Literal["Yes", "No", ""] = ""
     account: AccountId = "main"
     money: Result | None = None
+    ended: str = Field("", pattern=r"^$|^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$")
 
     @field_validator("confluence", "tags")
     @classmethod
@@ -93,6 +94,27 @@ class NotebookFields(BaseModel):
 
 class NotebookIn(NotebookFields):
     version: int | None = None
+
+
+PairName = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=20, pattern=r"^[A-Za-z0-9._-]+$")]
+
+
+class CandlesIn(BaseModel):
+    pair: PairName
+    step: Literal[1, 2, 3, 5, 10, 15, 30, 60]
+    digits: Annotated[int, Field(ge=0, le=6)]
+    days: dict[dt.date, Annotated[str, Field(max_length=40_000)]] = Field(min_length=1, max_length=400)
+
+
+class CandleRange(BaseModel):
+    pair: PairName
+    start: dt.date
+    end: dt.date
+    fine: dt.date
+
+
+class FeedKeyIn(BaseModel):
+    key: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100, pattern=r"^[A-Za-z0-9]*$")]
 
 
 class LoginIn(BaseModel):

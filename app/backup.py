@@ -30,7 +30,7 @@ FORMAT = "trading-journal-backup"
 MAX_TRADES_FILE = 20 * 1024 * 1024
 COLUMNS = ["date", "time", "pair", "dir", "entry", "stop", "target", "exit", "lots", "size", "session", "plan",
            "emotion", "rating", "confluence", "reason", "mistakes", "lesson", "url", "setup", "scenario", "tags", "best",
-           "stop_move", "hit_later", "account", "money"]
+           "stop_move", "hit_later", "account", "money", "ended"]
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
