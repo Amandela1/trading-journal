@@ -1,16 +1,10 @@
 import {lotSize} from '../calc.js';
 import {cleanRun, dayStatus} from '../rules.js';
-import {saveDay, store, today} from '../store.js';
-import {addDays, area, attempt, button, field, fmt, go, h, input, longDay, maybe, numberIn, plural, select, shortDay, side, toast, tone, unsaved} from '../ui.js';
-
-const greeting = () => {
-  const hour = Number(new Date().toLocaleString('en-GB', {hour: 'numeric', hour12: false, timeZone: store.settings.timezone}));
-  const hello = hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  return store.name ? `${hello}, ${store.name.split(' ')[0]}.` : `${hello}.`;
-};
+import {greeting, isBacktest, saveDay, store, today, unit} from '../store.js';
+import {addDays, area, attempt, both, button, field, fmt, go, h, hideMoney, input, longDay, numberIn, plural, select, shortDay, side, toast, tone, unsaved} from '../ui.js';
 
 /** One bead for each day of the current run. The string is full when the goal is reached. */
-function beads(date) {
+export function beads(date) {
   const run = cleanRun(store.dayStats, date, store.settings.rules.goal_days);
   if (!store.dayStats.size) return null;
   const left = run.goal - run.days;
@@ -69,7 +63,7 @@ function planView(d, edit) {
 export function dayPage(date) {
   const now = today(), isToday = date === now, d = store.days.get(date) || {bias: '', levels: '', news: '', scenarios: [], perfect: '', actual: '', gap: '', stayed_out: false, planned: false, reviewed: false};
   const {rules, reminders} = store.settings, status = dayStatus(store.dayStats.get(date), rules, d.planned, date);
-  const trades = store.results.filter((t) => t.date === date), page = h('div.page');
+  const u = unit(), trades = (isBacktest() && !isToday ? store.results : store.real).filter((t) => t.date === date), page = h('div.page');
   const refresh = () => page.replaceWith(dayPage(date));
   let draft = {...d};
   const save = async (fields, done, node, message) => {
@@ -102,8 +96,8 @@ export function dayPage(date) {
   const plan = h('div', d.planned ? planView(d, () => plan.replaceChildren(planForm())) : isToday || date > now ? planForm() : null);
   const reminder = reminders.length ? reminders[Math.floor(Date.parse(date) / 864e5) % reminders.length] : null;
   const list = trades.length ? h('section', h('h2', isToday ? 'Today’s trades' : 'Trades'), h('ul.trades', trades.map((t) => h('li', h('a', {href: `#/trade/${t.id}`},
-    h('span', h('b', `${side(t.dir)} ${t.pair}`), ` at ${t.entry}`), h('span', {class: tone(t.r)}, t.r === null ? 'Open' : `${fmt.r(t.r)}, ${maybe(t.pnl, fmt.usd)}`)),
-  store.breaks.get(t.id).map((b) => h('small.bad', b.text)))))) : null;
+    h('span', h('b', `${side(t.dir)} ${t.pair}`), ` at ${t.entry}`), h('span', {class: tone(t.won)}, both(t, u).filter(Boolean).join(', '))),
+  store.breaks.get(t.id).map((b) => h('small.bad', hideMoney(b.text))))))) : null;
 
   if (isToday) {
     page.append(h('header.hero', {class: status.state}, h('p', greeting()), h('h1', status.title), h('p.lead', status.text),

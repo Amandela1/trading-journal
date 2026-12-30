@@ -28,30 +28,36 @@
 
 <div class="app" id="app" hidden>
   <nav class="side" aria-label="Pages">
-    <a class="brand" href="#/today">Trading journal</a>
+    <a class="brand" href="#/dashboard">Trading journal</a>
     <a class="btn" href="#/trade/new">Log a trade</a>
-    <a href="#/today" data-page="today">Today</a>
-    <a href="#/calendar" data-page="calendar">Calendar</a>
-    <a href="#/trades" data-page="trades">Trades</a>
-    <a href="#/insights" data-page="insights">Insights</a>
-    <a href="#/week" data-page="week">Weekly review</a>
-    <a href="#/playbook" data-page="playbook">Playbook</a>
-    <a href="#/rules" data-page="rules">My rules</a>
-    <a href="#/settings" data-page="settings">Settings</a>
+    <a href="#/dashboard" data-page="dashboard"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 12h7v8h-7zM4 16h7v4H4z"/></svg>Dashboard</a>
+    <a href="#/today" data-page="today"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.2 2"/></svg>Today</a>
+    <a href="#/journal" data-page="journal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>Daily journal</a>
+    <a href="#/trades" data-page="trades"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M4 8.5 7 5l3 3.5M17 20V4M14 15.5l3 3.5 3-3.5"/></svg>Trades</a>
+    <a href="#/notebook" data-page="notebook"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h13v17H6zM3.5 8h4M3.5 12h4M3.5 16h4M11 8.5h5M11 12h5"/></svg>Notebook</a>
+    <a href="#/playbook" data-page="playbook" class="gap"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 4.5v13.5c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V4.5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg>Playbook</a>
+    <a href="#/insights" data-page="insights"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M10 20V9M15 20v-5M20 20V4"/></svg>Insights</a>
+    <a href="#/week" data-page="week"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3.5v4h-4"/></svg>Weekly review</a>
+    <a href="#/rules" data-page="rules" class="gap"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 5 6v5.5c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6zM9 12l2.200 2.200L15.200 10"/></svg>My rules</a>
+    <a href="#/import" data-page="import"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10.5M8 11l4 4 4-4M4 16v4h16v-4"/></svg>Import trades</a>
+    <a href="#/settings" data-page="settings"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</a>
   </nav>
   <main id="main" tabindex="-1"></main>
   <nav class="bottom" aria-label="Pages">
-    <a href="#/today" data-page="today">Today</a>
-    <a href="#/calendar" data-page="calendar">Calendar</a>
+    <a href="#/dashboard" data-page="dashboard"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 12h7v8h-7zM4 16h7v4H4z"/></svg>Dashboard</a>
+    <a href="#/today" data-page="today"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.2 2"/></svg>Today</a>
     <a class="log" href="#/trade/new" aria-label="Log a trade">+</a>
-    <a href="#/insights" data-page="insights">Insights</a>
+    <a href="#/journal" data-page="journal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>Journal</a>
     <details id="more">
-      <summary>More</summary>
+      <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</summary>
       <div>
         <a href="#/trades" data-page="trades">Trades</a>
-        <a href="#/week" data-page="week">Weekly review</a>
+        <a href="#/notebook" data-page="notebook">Notebook</a>
         <a href="#/playbook" data-page="playbook">Playbook</a>
+        <a href="#/insights" data-page="insights">Insights</a>
+        <a href="#/week" data-page="week">Weekly review</a>
         <a href="#/rules" data-page="rules">My rules</a>
+        <a href="#/import" data-page="import">Import trades</a>
         <a href="#/settings" data-page="settings">Settings</a>
       </div>
     </details>

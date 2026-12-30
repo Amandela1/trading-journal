@@ -1,8 +1,12 @@
 import {api} from './api.js';
 import {showEntry} from './entry.js';
 import {calendarPage} from './pages/calendar.js';
+import {dashboardPage} from './pages/dashboard.js';
 import {dayPage} from './pages/day.js';
+import {importPage} from './pages/import.js';
 import {insightsPage} from './pages/insights.js';
+import {journalPage} from './pages/journal.js';
+import {notebookPage} from './pages/notebook.js';
 import {playbookPage} from './pages/playbook.js';
 import {rulesPage} from './pages/rules.js';
 import {applyTheme, settingsPage} from './pages/settings.js';
@@ -14,15 +18,16 @@ import {$, h, toast, unsaved} from './ui.js';
 
 const isDate = (text) => /^\d{4}-\d{2}-\d{2}$/.test(text || '') && !Number.isNaN(Date.parse(text));
 const PAGES = {
+  dashboard: dashboardPage, journal: journalPage, notebook: notebookPage, import: importPage,
   today: () => dayPage(today()), day: (date) => isDate(date) ? dayPage(date) : dayPage(today()), calendar: calendarPage, trades: tradesPage, trade: (id) => tradePage(id || 'new'),
   insights: insightsPage, week: (date) => weekPage(isDate(date) ? date : null), playbook: () => playbookPage(), rules: () => rulesPage(), settings: settingsPage,
 };
 let shown = '';
 
 function render() {
-  const [name, id] = location.hash.replace(/^#\/?/, '').split('/'), page = PAGES[name] ? name : 'today';
+  const [name, id] = location.hash.replace(/^#\/?/, '').split('/'), page = PAGES[name] ? name : 'dashboard';
   $('main').replaceChildren(PAGES[page](id));
-  document.querySelectorAll('[data-page]').forEach((a) => { if (a.dataset.page === page || (a.dataset.page === 'trades' && page === 'trade' && id !== 'new') || (a.dataset.page === 'calendar' && page === 'day')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('[data-page]').forEach((a) => { if (a.dataset.page === page || (a.dataset.page === 'trades' && page === 'trade' && id !== 'new') || (a.dataset.page === 'journal' && ['day', 'calendar'].includes(page))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $('more').open = false;
   shown = location.hash;
 }
@@ -36,7 +41,7 @@ async function entered() {
 
 addEventListener('hashchange', () => {
   if (location.hash === shown) return;
-  if (!unsaved.mayLeave()) { history.replaceState(null, '', shown || '#/today'); return; }
+  if (!unsaved.mayLeave()) { history.replaceState(null, '', shown || '#/dashboard'); return; }
   render();
   scrollTo(0, 0);
   $('main').focus({preventScroll: true});
@@ -45,7 +50,7 @@ addEventListener('redraw', render);
 addEventListener('beforeunload', (event) => { if (unsaved.dirty) event.preventDefault(); });
 // A login that ends while a form is open must not lose what was typed, so the page stays as it is behind the login.
 addEventListener('logged-out', () => { if ($('entry').hidden) showEntry({known: store.email}, entered); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && store.ready && !unsaved.dirty && !$('app').hidden && ['', '#/today'].includes(location.hash)) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && store.ready && !unsaved.dirty && !$('app').hidden && ['', '#/today', '#/dashboard'].includes(location.hash)) render(); });
 
 try { applyTheme(localStorage.getItem('theme') || 'system'); } catch { applyTheme('system'); }
 try {
