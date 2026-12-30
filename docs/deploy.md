@@ -22,7 +22,8 @@ These steps use Render to run the app and Neon for the database. Both have free 
 
 ## Good to know
 
-- **Forgotten password:** use the link on the login page with the setup code. This logs out every device.
+- **Forgotten password:** use your recovery code on the login page. The owner can also use the setup code. Both log out every device.
+- **Who can sign up:** on the Settings page, the owner chooses between an invite code, anyone, or nobody. It starts with an invite code.
 - **Keep the setup code and connection string private.** Either one gives full access to the journal.
 - **Never commit a real backup.** `.gitignore` leaves out ZIP and CSV files, apart from the demo.
 
@@ -32,7 +33,9 @@ These steps use Render to run the app and Neon for the database. Both have free 
 |---|---|---|
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `SETUP_CODE` | Yes | 16 characters or more. Creates the account and resets the password |
-| `APP_TIMEZONE` | No | Time zone for new trades. Default `Africa/Addis_Ababa` |
+| `MAX_USERS` | No | Most accounts the site accepts. Default 200 |
+| `MAX_STORAGE_MB` | No | Screenshot space for each account. Default 60 |
+| `APP_TIMEZONE` | No | Time zone for new accounts. Default `Africa/Addis_Ababa` |
 | `APP_ENV` | No | `development` allows login without HTTPS. Never set it online |
 
 After changing `app/models.py`, run `alembic revision --autogenerate -m "what changed"`. The app applies it when it starts.

@@ -31,6 +31,18 @@ LESSONS = {
     "Partially": ["Wait for the candle to close, every time.", "Give the stop the room the plan calls for."],
     "No": ["If the entry is gone, the trade is gone.", "No setup, no trade."],
 }
+SETUPS = [
+    {"name": "Sweep and reversal", "notes": "Works best at the London and New York opens.", "steps": ["Liquidity taken above or below the range", "Break of structure on the 15M", "Entry on the pullback"]},
+    {"name": "Gap fill", "notes": "With the higher time frame trend.", "steps": ["Fair value gap on the 1H", "Candle closes away from the gap"]},
+]
+SETTINGS = {
+    "timezone": "Africa/Addis_Ababa", "pair": "XAUUSD", "lots": 0.04, "setups": SETUPS, "welcomed": True,
+    "rules": {"max_risk": 75, "max_daily_loss": 75, "stop_wins": 1, "stop_losses": 1, "stop_breakevens": 2, "goal_days": 60},
+    "own_rules": ["If the entry is gone, let it go.", "No trade ten minutes either side of big news."],
+    "warnings": ["It almost looks like my setup.", "Just one more to win it back."],
+    "reminders": ["One good trade is a good day.", "Boring is what it feels like when it works."],
+}
+MISTAKES = {"Partially": ["Entered before confirmation", "Break-even too early"], "No": ["Chased a missed entry", "Traded the news", "Traded to win it back"]}
 CONFLUENCE = ["Liquidity Sweep", "Break of Structure", "Change of Character", "Fair Value Gap", "Order Block", "Support/Resistance", "EMA", "Trend"]
 
 
@@ -68,9 +80,17 @@ def chart(rng: random.Random, sign: int, entry: float, stop: float, target: floa
     return out.getvalue()
 
 
+def management(rng: random.Random, sign: int, entry: float, risk: float, planned: float, result: float, digits: int) -> dict:
+    """How far the trade went before it closed, and what was done with the stop."""
+    if result > 0:
+        return {"best": round(entry + sign * risk * result, digits), "stop_move": "Not moved", "hit_later": ""}
+    reached = rng.choice((0.2, 0.6, 1.1, 1.4)) if result < 0 else rng.choice((0.9, 1.3, 1.7))
+    return {"best": round(entry + sign * risk * reached, digits), "stop_move": "To break-even" if result == 0 else "Not moved", "hit_later": rng.choice(("Yes", "No"))}
+
+
 def main() -> None:
     rng = random.Random(7)
-    day, trades = dt.date(2026, 1, 12), []
+    day, trades, days, extra = dt.date(2026, 1, 12), [], [], random.Random(11)
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as archive:
         for number in range(36):
             day += dt.timedelta(days=rng.choice((2, 3, 4, 5, 7)))
@@ -100,8 +120,17 @@ def main() -> None:
                 "confluence": rng.sample(CONFLUENCE, rng.randint(3, 5) if plan == "Yes" else rng.randint(0, 2)),
                 "reason": rng.choice(REASONS[plan]), "mistakes": "" if plan == "Yes" else "Did not wait for the full setup.",
                 "lesson": rng.choice(LESSONS[plan]), "url": "", "screenshots": names,
+                **management(extra, sign, entry, risk, planned, result, digits),
+                "setup": extra.choice(SETUPS)["name"] if plan != "No" else "", "tags": extra.sample(MISTAKES[plan], 1) if plan != "Yes" else [],
             })
-        content = {"format": "trading-journal-backup", "version": 1, "saved_at": "2026-12-30T00:00:00+00:00", "trades": trades}
+            if plan != "No":
+                days.append({
+                    "date": day.isoformat(), "bias": "Bullish" if sign > 0 else "Bearish", "levels": f"Daily high and low, and {round(entry)}", "planned": True,
+                    "scenarios": [{"title": "Sweep, then a close back inside", "then": "Take the pullback, stop beyond the sweep"}], "reviewed": extra.random() < 0.7,
+                    "perfect": "One planned trade, then away from the screen.", "actual": "One trade, as planned." if plan == "Yes" else "Got in too early.", "gap": "" if plan == "Yes" else "Patience.",
+                })
+        content = {"format": "trading-journal-backup", "version": 2, "saved_at": "2026-12-30T00:00:00+00:00", "trades": trades, "settings": SETTINGS,
+                   "days": list({d["date"]: d for d in days}.values()), "weeks": [{"monday": "2026-07-06", "worked": "Waiting for the close.", "change": "Stop moving to break-even out of fear.", "focus": "One planned trade a day"}]}
         archive.writestr("trades.json", json.dumps(content, indent=1))
     print(f"{OUT.name}: {len(trades)} made-up trades, {OUT.stat().st_size // 1024} KB")
 
