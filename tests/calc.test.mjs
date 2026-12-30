@@ -1,15 +1,15 @@
 // Run with: node --test tests/calc.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {breakdown, curve, lotSize, stats, withResults, work} from '../web/js/calc.js';
+import {breakdown, byDay, curve, lotSize, pipSize, running, stats, summary, withResults, work} from '../web/js/calc.js';
 
 const base = {id: '1', date: '2026-05-01', time: '', pair: 'XAUUSD', dir: 'SELL', entry: 4000, stop: 4010, target: 3970, exit: 3970, lots: 0.03, size: 100, plan: 'Yes', emotion: 'Calm', session: 'London', confluence: ['EMA', 'Trend', 'News'], tags: [], best: null};
 const make = (changes) => ({...base, ...changes});
 
 test('a winning sell, a losing buy and a break-even', () => {
-  assert.deepEqual(work(base), {bestR: null, risk: 30, rr: 3, r: 3, pnl: 90, outcome: 'Win'});
-  assert.deepEqual(work(make({dir: 'BUY', stop: 3990, target: 4020, exit: 3990})), {bestR: null, risk: 30, rr: 2, r: -1, pnl: -30, outcome: 'Loss'});
-  assert.deepEqual(work(make({exit: 4000})), {bestR: null, risk: 30, rr: 3, r: 0, pnl: 0, outcome: 'Break-even'});
+  assert.deepEqual(work(base), {bestR: null, risk: 30, rr: 3, r: 3, pnl: 90, pips: 300, done: true, won: 1, outcome: 'Win'});
+  assert.deepEqual(work(make({dir: 'BUY', stop: 3990, target: 4020, exit: 3990})), {bestR: null, risk: 30, rr: 2, r: -1, pnl: -30, pips: -100, done: true, won: -1, outcome: 'Loss'});
+  assert.deepEqual(work(make({exit: 4000})), {bestR: null, risk: 30, rr: 3, r: 0, pnl: 0, pips: 0, done: true, won: 0, outcome: 'Break-even'});
 });
 
 test('unfinished trades have no result and stay out of the totals', () => {
@@ -42,4 +42,33 @@ test('lot size never risks more than the limit', () => {
   assert.equal(lotSize({account: 500, percent: 1, entry: 4000, stop: 4010}).lots, 0);
   assert.equal(lotSize({account: null, percent: 1, entry: 4000, stop: 4010}).lots, null);
   assert.equal(lotSize({account: 500, percent: 1, entry: 4000, stop: 4000}), null);
+});
+
+test('the broker’s own result wins over the estimate, and a few cents is still a break-even', () => {
+  assert.equal(work(make({money: 86.4})).pnl, 86.4);
+  assert.deepEqual([work(make({exit: 3999.8, money: -0.3})).won, work(make({exit: 3999.8})).r], [0, 0.02]);
+  assert.equal(work(make({exit: 3999, money: -2})).won, -1);  // costs turned a small win into a loss
+});
+
+test('a closed trade without a stop has dollars and pips but no R', () => {
+  const w = work(make({stop: null})), s = stats(withResults([base, make({id: '2', stop: null})]));
+  assert.deepEqual([w.done, w.won, w.r, w.pnl, w.pips], [true, 1, null, 90, 300]);
+  assert.deepEqual([s.n, s.wins, s.pnl, s.totalR, s.avgR, s.noStop], [2, 2, 180, 3, 3, 1]);
+});
+
+test('pips', () => {
+  assert.deepEqual(['XAUUSD', 'XAGUSD', 'EURUSD', 'USDJPY', 'NAS100', 'BTCUSD', 'EUR/USD'].map(pipSize), [0.1, 0.01, 0.0001, 0.01, 1, 1, 0.0001]);
+  assert.equal(work(make({pair: 'EURUSD', dir: 'BUY', entry: 1.1, stop: 1.098, exit: 1.1025})).pips, 25);
+});
+
+test('the dashboard summary', () => {
+  const at = (date, exit, id) => make({id, date, exit}), usd = (t) => t.pnl;
+  const results = withResults([at('2026-05-01', 3970, 'a'), at('2026-05-01', 4010, 'b'), at('2026-05-04', 4000, 'c'), at('2026-05-05', 4010, 'd'), at('2026-05-06', 4010, 'e'), at('2026-05-07', null, 'f')]), s = summary(results, usd);
+  assert.deepEqual([s.n, s.wins, s.losses, s.evens, s.total, s.average, s.averageWin, s.averageLoss, s.factor, s.drop], [5, 1, 3, 1, 0, 0, 90, 30, 1, -90]);
+  assert.deepEqual([s.days, s.upDays, s.downDays, s.evenDays, s.bestDay.total, s.worstDay.total], [4, 1, 2, 1, 60, -30]);
+  assert.deepEqual(s.streak, {trades: {now: -3, wins: 1, losses: 3}, days: {now: -2, wins: 1, losses: 2}});
+  const days = byDay(results, usd);
+  assert.deepEqual([days.get('2026-05-01').n, days.get('2026-05-01').wins, days.get('2026-05-01').r, days.get('2026-05-07').open], [2, 1, 2, 1]);
+  assert.deepEqual(running(results.filter((t) => t.done), usd).map((t) => [t.sum, t.below]), [[90, 0], [60, -30], [60, -30], [30, -60], [0, -90]]);
+  assert.deepEqual([summary([], usd).total, summary([], usd).winRate, summary([], usd).bestDay], [0, null, null]);
 });

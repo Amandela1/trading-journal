@@ -49,9 +49,9 @@ export function judge(results, rules, plannedDays = new Set()) {
     breaks.set(t.id, found);
     day.ids.push(t.id);
     if (found.length) day.broken += 1;
-    if (t.r === null) { day.open += t.exit === null ? 1 : 0; day.risk += t.risk || 0; continue; }
-    day.wins += t.r > 0; day.losses += t.r < 0; day.evens += t.r === 0;
-    day.r = Math.round((day.r + t.r) * 100) / 100;
+    if (!t.done) { day.open += t.exit === null ? 1 : 0; day.risk += t.risk || 0; continue; }
+    day.wins += t.won > 0; day.losses += t.won < 0; day.evens += t.won === 0;
+    day.r = Math.round((day.r + (t.r || 0)) * 100) / 100;
     day.pnl = Math.round((day.pnl + (t.pnl || 0)) * 100) / 100;
   }
   return {breaks, days};
@@ -98,8 +98,8 @@ export function cleanRun(days, today, goal) {
 
 /** How trades that kept every rule compare with the rest, and what each broken rule cost. */
 export function cost(results, breaks) {
-  const closed = results.filter((t) => t.r !== null), total = (list) => Math.round(list.reduce((s, t) => s + t.r, 0) * 100) / 100;
-  const side = (list) => ({n: list.length, wins: list.filter((t) => t.r > 0).length, total: total(list), avg: list.length ? Math.round(total(list) / list.length * 100) / 100 : null});
+  const closed = results.filter((t) => t.done), total = (list) => Math.round(list.reduce((s, t) => s + (t.r || 0), 0) * 100) / 100;
+  const side = (list) => ({n: list.length, wins: list.filter((t) => t.won > 0).length, total: total(list), avg: list.length ? Math.round(total(list) / list.length * 100) / 100 : null});
   const kept = closed.filter((t) => !breaks.get(t.id).length), broke = closed.filter((t) => breaks.get(t.id).length);
   const byRule = Object.keys(RULES).map((rule) => ({rule, name: RULES[rule], ...side(broke.filter((t) => breaks.get(t.id).some((b) => b.rule === rule)))})).filter((x) => x.n);
   return {kept: side(kept), broke: side(broke), byRule: byRule.sort((a, b) => b.n - a.n)};

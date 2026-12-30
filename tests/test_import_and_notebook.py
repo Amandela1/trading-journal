@@ -25,13 +25,14 @@ def test_import_adds_each_trade_once(client):
 def test_import_without_a_number_compares_the_trade_itself(client):
     assert send(client, imported(), imported(time="11:00")).json()["added"] == 2
     assert send(client, imported()).json()["added"] == 0
+    assert send(client, imported(), imported()).json()["added"] == 1  # two equal fills are two trades
     assert send(client, imported(account="test-1")).json()["added"] == 1  # another account
 
 
 def test_deleted_trades_do_not_come_back(client):
     trade = send(client, imported("77")).json()["trades"][0]
     client.delete(f"/api/trades/{trade['id']}")
-    assert send(client, imported("77")).json() == {"added": 0, "skipped": 1, "trades": []}
+    assert send(client, imported("77")).json() == {"added": 0, "closed": 0, "skipped": 1, "trades": []}
 
 
 def test_editing_an_imported_trade_survives_the_next_import(client):
@@ -39,6 +40,15 @@ def test_editing_an_imported_trade_survives_the_next_import(client):
     assert client.put(f"/api/trades/{trade['id']}", json=trade | {"lesson": "Patience"}).status_code == 200
     send(client, imported("77"))
     assert client.get("/api/journal").json()["trades"][0]["lesson"] == "Patience"
+
+
+def test_an_open_trade_gets_its_exit_later(client):
+    opened = send(client, imported("77", exit=None, money=None, stop=4132)).json()["trades"][0]
+    client.put(f"/api/trades/{opened['id']}", json=opened | {"emotion": "Calm"})
+    result = send(client, imported("77", stop=4120)).json()
+    assert (result["added"], result["closed"]) == (0, 1)
+    trade = client.get("/api/journal").json()["trades"][0]
+    assert (trade["exit"], trade["money"], trade["stop"], trade["emotion"], trade["version"]) == (4085.5, 102.87, 4132, "Calm", 3)
 
 
 def test_two_people_can_import_the_same_file(client):

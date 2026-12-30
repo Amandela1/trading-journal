@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {withResults} from '../web/js/calc.js';
-import {discipline, findings, management, targets} from '../web/js/insights.js';
+import {challenge, discipline, findings, journalScore, management, targets} from '../web/js/insights.js';
 import {cleanRun, cost, dayStatus, judge} from '../web/js/rules.js';
 
 const rules = {max_risk: 100, max_daily_loss: 100, stop_wins: 1, stop_losses: 1, stop_breakevens: 2, min_rr: null, plan_from: null, goal_days: 60};
@@ -86,4 +86,24 @@ test('score and findings', () => {
   assert.equal(d.score, 70);
   assert.deepEqual(findings(state.results, state.breaks), []);
   assert.equal(discipline([], new Map(), rules).score, null);
+});
+
+test('the journal score', () => {
+  const trades = [3970, 3970, 4010, 3970, 4000].map((exit, i) => trade({date: `2026-05-0${i + 1}`, exit, plan: i === 2 ? 'No' : 'Yes'})), state = run(trades);
+  const score = journalScore(state.results, state.breaks);
+  assert.deepEqual(score.parts.map((p) => p.value), [100, 100, 100, 100, 83, 80]);
+  assert.equal(score.score, 94);
+  assert.equal(journalScore(state.results.slice(0, 4), state.breaks), null);
+  const losing = run([1, 2, 3, 4, 5].map((i) => trade({date: `2026-05-0${i}`, exit: 4010})));
+  assert.deepEqual(journalScore(losing.results, losing.breaks).parts.map((p) => p.value), [0, 0, 0, 0, 0, 100]);
+});
+
+test('a prop firm challenge', () => {
+  const account = {balance: 10_000, target: 2, daily_loss: 1, total_loss: 5, min_days: 2}, at = (date, money) => trade({date, money});
+  const check = (...trades) => challenge(withResults(trades), account);
+  assert.equal(check(at('2026-05-01', 150)).state, 'going');
+  assert.equal(check(at('2026-05-01', 250)).state, 'going');  // one day more is needed
+  assert.equal(check(at('2026-05-01', 150), at('2026-05-02', 60)).state, 'passed');
+  assert.equal(check(at('2026-05-01', 150), at('2026-05-02', -100), at('2026-05-03', 200)).state, 'failed');
+  assert.deepEqual([check(at('2026-05-01', -40), at('2026-05-01', -30)).worst, challenge([], {balance: null})], [-70, null]);
 });

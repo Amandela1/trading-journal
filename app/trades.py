@@ -1,5 +1,6 @@
 import datetime as dt
 import uuid
+from collections import Counter
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -68,16 +69,30 @@ def create_trade(body: TradeIn, user: User = Depends(current_user), db: Session 
 def import_trades(body: ImportIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     """Adds trades from a broker's file. The same trade always gets the same id, so loading a file twice adds nothing."""
     wanted: dict[uuid.UUID, dict] = {}
+    seen: Counter[str] = Counter()
     for item in body.trades:
         fields = item.model_dump(exclude={"ref"})
-        name = item.ref or "|".join(str(fields[k]) for k in ("date", "time", "pair", "dir", "entry", "exit", "lots"))
+        name = item.ref
+        if not name:
+            name = "|".join([fields["date"].isoformat(), fields["time"], fields["pair"], fields["dir"], f"{fields['entry']:f}", f"{fields['lots'] or 0:f}"])
+            seen[name] += 1
+            name += f"#{seen[name]}"
         wanted.setdefault(uuid.uuid5(user.id, f"import:{item.account}:{name}"), fields)
-    # Trades deleted on purpose are skipped too, so they do not come back.
-    have = set(db.scalars(select(Trade.id).where(Trade.id.in_(wanted), Trade.user_id == user.id)))
-    added = [Trade(id=i, user_id=user.id, **fields) for i, fields in wanted.items() if i not in have]
+    # Trades deleted on purpose are found here too, so they do not come back.
+    have = {t.id: t for t in db.scalars(select(Trade).where(Trade.id.in_(wanted), Trade.user_id == user.id).with_for_update())}
+    added, closed = [], []
+    for trade_id, fields in wanted.items():
+        old = have.get(trade_id)
+        if old is None:
+            added.append(Trade(id=trade_id, user_id=user.id, **fields))
+        elif old.deleted_at is None and old.exit is None and fields["exit"] is not None:
+            old.exit, old.money = fields["exit"], fields["money"]
+            old.stop, old.target = old.stop or fields["stop"], old.target or fields["target"]
+            old.version += 1
+            closed.append(old)
     db.add_all(added)
     db.commit()
-    return {"added": len(added), "skipped": len(body.trades) - len(added), "trades": [trade_out(t) for t in added]}
+    return {"added": len(added), "closed": len(closed), "skipped": len(body.trades) - len(added) - len(closed), "trades": [trade_out(t) for t in added + closed]}
 
 
 @router.put("/trades/{trade_id}")
