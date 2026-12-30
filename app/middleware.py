@@ -9,7 +9,7 @@ from .config import MAX_CANDLE_BYTES, MAX_IMAGE_BYTES, MAX_IMPORT_BYTES, MAX_JSO
 
 CSP = "; ".join([
     "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'",
-    "connect-src 'self'", "manifest-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
+    "connect-src 'self'", "frame-src https://www.tradingview-widget.com", "manifest-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
 ])
 SIZE_LIMITS = {"/api/screenshots": MAX_IMAGE_BYTES, "/api/backup": MAX_IMPORT_BYTES, "/api/candles": MAX_CANDLE_BYTES}
 

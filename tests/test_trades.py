@@ -99,7 +99,9 @@ def test_size_limits(client):
 
 def test_security_headers_and_static_files(anon):
     r = anon.get("/")
-    assert r.status_code == 200 and "default-src 'none'" in r.headers["content-security-policy"]
+    rules = r.headers["content-security-policy"]
+    assert r.status_code == 200 and "default-src 'none'" in rules and "script-src 'self';" in rules
+    assert "frame-src https://www.tradingview-widget.com;" in rules  # the live chart may be shown, but none of its code runs in the journal
     assert r.headers["strict-transport-security"] and r.headers["x-frame-options"] == "DENY"
     assert anon.get("/healthz").json() == {"ok": True}
     assert anon.get("/api/me").headers["cache-control"] == "no-store"

@@ -253,6 +253,10 @@ details > .grid, details > ul { margin-top: 10px; }
 .replay .plain.tight li { gap: 10px; }
 .stack > :is(p, .stack):empty { display: none; }
 .replay .plain.tight b { font-size: 17px; }
+.live { background: var(--sheet); border-radius: 16px; padding: 10px; display: grid; gap: 10px; }
+.live iframe { display: block; width: 100%; height: max(480px, calc(100dvh - 260px)); border: 0; border-radius: 8px; }
+.live .credit { padding: 0 6px 4px; }
+.title select { width: auto; }
 .backtest { display: grid; gap: 28px; }
 .handle { position: absolute; z-index: 4; left: 8px; transform: translateY(-50%); min-height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid; background: var(--sheet); font-size: 14px; font-weight: 650; white-space: nowrap; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .handle.of-entry { left: 132px; color: var(--sky); }

@@ -75,6 +75,9 @@ function challengePanel(account) {
 /** One line about today, so the dashboard never hides what the rules say. */
 function todayStrip() {
   if (isBacktest()) return h('p.strip.today', h('b', 'Backtest account.'), ' These trades stay out of your real results and your daily rules.');
+  return rulesStrip();
+}
+export function rulesStrip() {
   const date = today(), {rules} = store.settings, status = dayStatus(store.dayStats.get(date), rules, store.days.get(date)?.planned, date), run_ = cleanRun(store.dayStats, date, rules.goal_days);
   return h('a.strip.today', {href: '#/today', class: status.state}, h('b', status.title), status.left !== null && status.state !== 'done' ? h('span', `${fmt.cash(status.left)} left to lose`) : null, store.dayStats.size ? h('span', plural(run_.days, 'clean day')) : null, h('span.end', 'Open today'));
 }

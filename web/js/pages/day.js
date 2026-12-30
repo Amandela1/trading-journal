@@ -19,7 +19,7 @@ export function beads(date) {
     h('p.legend', h('span', h('i.full.traded'), 'Traded and kept every rule'), h('span', h('i.full'), 'No trade')));
 }
 
-function checkBeforeTrade(left) {
+export function checkBeforeTrade(left) {
   const {rules, checklist, setups} = store.settings, steps = [...checklist], limit = rules.max_risk === null ? null : left === null ? rules.max_risk : Math.min(rules.max_risk, left);
   const boxes = h('div.ticks'), verdict = h('p.verdict', {role: 'status'}), size = h('div.size', {role: 'status'});
   const draw = (list) => { boxes.replaceChildren(...list.map((text) => h('label', input('checkbox', 'on'), h('span', text)))); judge(); };
@@ -102,7 +102,7 @@ export function dayPage(date) {
   if (isToday) {
     page.append(h('header.hero', {class: status.state}, h('p', greeting()), h('h1', status.title), h('p.lead', status.text),
       h('div.actions', status.state === 'done' ? h('a.btn', {href: '#review'  , onclick: (e) => { e.preventDefault(); page.querySelector('#review').scrollIntoView({behavior: 'smooth'}); }}, 'Write the review') : status.state === 'plan' ? null : button('Log a trade', () => go('#/trade/new'), 'btn'),
-        status.state === 'done' ? button('Log a trade anyway', () => go('#/trade/new'), 'link') : null,
+        status.state === 'done' ? button('Log a trade anyway', () => go('#/trade/new'), 'link') : h('a.btn2', {href: '#/live'}, 'Live chart'),
         status.left !== null && status.state !== 'done' ? h('p.left', h('b', fmt.cash(status.left)), ' left to lose today') : null)));
     if (!store.settings.welcomed && !store.trades.length) page.append(h('section.sheet', h('h2', 'Start with your rules'), h('p', 'The journal checks every trade against limits you choose, and tells you when to stop.'), h('div.actions', button('Set my rules', () => go('#/rules'), 'btn'))));
     page.append(beads(date) || '');

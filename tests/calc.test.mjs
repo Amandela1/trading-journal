@@ -1,7 +1,7 @@
 // Run with: node --test tests/calc.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {breakdown, byDay, curve, lotSize, pipSize, running, stats, summary, withResults, work} from '../web/js/calc.js';
+import {breakdown, byDay, curve, lotSize, oandaSymbol, pipSize, running, stats, summary, withResults, work} from '../web/js/calc.js';
 
 const base = {id: '1', date: '2026-05-01', time: '', pair: 'XAUUSD', dir: 'SELL', entry: 4000, stop: 4010, target: 3970, exit: 3970, lots: 0.03, size: 100, plan: 'Yes', emotion: 'Calm', session: 'London', confluence: ['EMA', 'Trend', 'News'], tags: [], best: null};
 const make = (changes) => ({...base, ...changes});
@@ -77,4 +77,8 @@ test('how long a trade was held', () => {
   const trades = withResults([make({time: '10:00', ended: '2026-05-01T10:40'}), make({id: '2', time: '10:00', ended: '2026-05-03T09:00'}), make({id: '3'})]);
   assert.deepEqual(trades.map((t) => t.held).sort((a, b) => a - b), [null, 40, 2820]);
   assert.deepEqual(breakdown(trades, 'held').map((g) => g.name).sort(), ['15 to 60 min', 'Not set', 'Over a day']);
+});
+
+test('pairs get the name they have on OANDA', () => {
+  assert.deepEqual(['XAUUSD', 'xauusd.m', 'EUR/USD', 'NAS100', 'US100.cash', 'US30', 'BTCUSD'].map(oandaSymbol), ['OANDA:XAUUSD', 'OANDA:XAUUSD', 'OANDA:EURUSD', 'OANDA:NAS100USD', 'OANDA:NAS100USD', 'OANDA:US30USD', 'OANDA:BTCUSD']);
 });

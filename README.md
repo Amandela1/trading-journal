@@ -23,6 +23,7 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 
 - **Dashboard:** ten cards and nine panels to choose from. Drag them into your own order. Count results in dollars, percent, R or pips, or hide every amount with one button.
 - **Import:** reads trade history from MetaTrader 4 and 5, TradingView, and most broker files in CSV, Excel or HTML. It shows what it read, spots trades you already logged, and never adds a trade twice.
+- **Live chart:** TradingView's chart with OANDA prices, your moving averages and drawing tools, next to the answer to "may I trade now?" and your lot size.
 - **Trade replay:** six candle sizes, four speeds, and it pauses by itself when you get in and out. It can fill in the best price, the times and whether your target was hit later, for one trade or for all of them.
 - **Backtesting:** buy and sell now or at a price, pull the stop and target on the chart, skip to the London or New York open, moving averages, the high and low of the day and week before, and results for each run.
 - **Accounts:** real money, demo, prop firm challenges with their targets and loss limits, and backtests that stay out of the real numbers.
@@ -111,6 +112,7 @@ The tests erase the database they use, so they only run on one whose name ends i
 ## Limits
 
 - Trades come from a file or are typed in. There is no live broker connection or AI.
+- The live chart moves about every five seconds, which is the pace TradingView gives charts shown on other sites. It runs in a frame, so neither side can read the other, and replays and backtests can't use its prices.
 - A backtest holds one trade at a time, closes it whole, and has no going back.
 - Without the broker's own number, profit and loss are estimates that leave out spread, commission and swap.
 - Deposits and withdrawals are not tracked, so percent is measured against the starting balance.
