@@ -9,9 +9,11 @@ from zoneinfo import available_timezones
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from .config import MAX_IMAGES_PER_TRADE, settings
-from .models import Day, Trade, User, Week
+from .models import Day, Notebook, Trade, User, Week
 
 Price = Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6, allow_inf_nan=False)]
+Result = Annotated[Decimal, Field(max_digits=18, decimal_places=6, allow_inf_nan=False)]  # can be a loss
+AccountId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,20}$")]
 Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -19,9 +21,9 @@ Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Password = Annotated[str, Field(min_length=12, max_length=200)]
 
-PRICES = ("entry", "stop", "target", "exit", "lots", "size", "best")
+PRICES = ("entry", "stop", "target", "exit", "lots", "size", "best", "money")
 TEXTS = ("time", "pair", "dir", "session", "plan", "emotion", "rating", "reason", "mistakes", "lesson", "url",
-         "setup", "scenario", "stop_move", "hit_later")
+         "setup", "scenario", "stop_move", "hit_later", "account")
 
 
 class TradeFields(BaseModel):
@@ -52,6 +54,8 @@ class TradeFields(BaseModel):
     best: Price | None = None
     stop_move: Literal["Not moved", "To break-even", "Into profit", "Further away", ""] = ""
     hit_later: Literal["Yes", "No", ""] = ""
+    account: AccountId = "main"
+    money: Result | None = None
 
     @field_validator("confluence", "tags")
     @classmethod
@@ -68,6 +72,26 @@ class TradeFields(BaseModel):
 
 class TradeIn(TradeFields):
     images: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_IMAGES_PER_TRADE)
+    version: int | None = None
+
+
+class ImportedTrade(TradeFields):
+    ref: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""  # the broker's own number for the trade
+
+
+class ImportIn(BaseModel):
+    trades: list[ImportedTrade] = Field(min_length=1, max_length=300)
+
+
+class NotebookFields(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    body: Annotated[str, StringConstraints(max_length=50_000)] = ""
+    pinned: bool = False
+
+
+class NotebookIn(NotebookFields):
     version: int | None = None
 
 
@@ -132,6 +156,31 @@ class Setup(BaseModel):
     steps: list[Line] = Field(default_factory=list, max_length=15)
 
 
+Percent = Annotated[float, Field(gt=0, le=100, allow_inf_nan=False)]
+
+
+class Account(BaseModel):
+    """Trades are kept apart by account. A backtest never counts towards the real numbers or the daily rules."""
+
+    id: AccountId
+    name: Tag
+    kind: Literal["real", "demo", "challenge", "backtest"] = "real"
+    balance: Money | None = None  # before the first trade
+    target: Percent | None = None  # these four are for prop firm challenges
+    daily_loss: Percent | None = None
+    total_loss: Percent | None = None
+    min_days: Limit | None = None
+
+
+CardId = Annotated[str, StringConstraints(pattern=r"^[a-z]{1,20}$")]
+
+
+class Dashboard(BaseModel):
+    unit: Literal["usd", "pct", "r", "pips"] = "usd"
+    cards: list[CardId] = Field(max_length=20, default_factory=lambda: ["net", "winrate", "factor", "winloss", "streak"])
+    panels: list[CardId] = Field(max_length=20, default_factory=lambda: ["calendar", "score", "recent", "curve", "rules", "daily", "times"])
+
+
 class UserSettings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -153,6 +202,15 @@ class UserSettings(BaseModel):
     ])
     setups: list[Setup] = Field(default_factory=list, max_length=30)
     welcomed: bool = False
+    accounts: list[Account] = Field(min_length=1, max_length=20, default_factory=lambda: [Account(id="main", name="My account")])
+    dashboard: Dashboard = Field(default_factory=Dashboard)
+
+    @field_validator("accounts")
+    @classmethod
+    def _separate_accounts(cls, value: list[Account]) -> list[Account]:
+        if len({a.id for a in value}) != len(value):
+            raise ValueError("Two accounts have the same id")
+        return value
 
     @field_validator("timezone")
     @classmethod
@@ -225,3 +283,8 @@ def day_out(day: Day) -> dict[str, Any]:
 
 def week_out(week: Week) -> dict[str, Any]:
     return {key: getattr(week, key) for key in WeekFields.model_fields} | {"monday": week.monday.isoformat(), "version": week.version}
+
+
+def notebook_out(page: Notebook) -> dict[str, Any]:
+    return {"id": str(page.id), "title": page.title, "body": page.body, "pinned": page.pinned, "version": page.version,
+            "updated_at": page.updated_at.isoformat()}

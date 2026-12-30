@@ -88,6 +88,8 @@ class Trade(Base):
     best: Mapped[Decimal | None] = mapped_column(Price)  # best price reached while the trade was open
     stop_move: Mapped[str] = mapped_column(String(20), default="", server_default="")
     hit_later: Mapped[str] = mapped_column(String(3), default="", server_default="")  # did the target hit after the exit?
+    account: Mapped[str] = mapped_column(String(20), default="main", server_default="main")  # an account id from the settings
+    money: Mapped[Decimal | None] = mapped_column(Price)  # the broker's real result, after costs
     version: Mapped[int] = mapped_column(default=1)  # stops two devices overwriting each other
     created_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now(), onupdate=func.now())
@@ -136,6 +138,20 @@ class Week(Base):
     version: Mapped[int] = mapped_column(default=1)
 
     __table_args__ = (UniqueConstraint("user_id", "monday", name="uq_weeks_user_monday"),)
+
+
+class Notebook(Base):
+    """A page of free writing."""
+
+    __tablename__ = "notebook"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text, default="")
+    pinned: Mapped[bool] = mapped_column(default=False)
+    updated_at: Mapped[dt.datetime] = mapped_column(Moment, server_default=func.now(), onupdate=func.now())
+    version: Mapped[int] = mapped_column(default=1)
 
 
 class Screenshot(Base):

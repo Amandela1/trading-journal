@@ -14,7 +14,8 @@ app.add_middleware(Guard)
 FIELD_NAMES = {
     "pair": "pair", "date": "date", "time": "time", "entry": "entry", "stop": "stop loss", "target": "take profit",
     "exit": "exit", "lots": "lots", "size": "$ per point", "url": "TradingView link", "reason": "reason", "email": "email", "name": "name",
-    "best": "best price", "max_risk": "risk per trade", "max_daily_loss": "loss per day", "timezone": "time zone", "title": "scenario",
+    "best": "best price", "max_risk": "risk per trade", "max_daily_loss": "loss per day", "timezone": "time zone", "title": "title",
+    "money": "real result", "balance": "starting balance", "account": "account",
 }
 
 

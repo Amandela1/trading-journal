@@ -21,8 +21,8 @@ from sqlalchemy.orm import Session, selectinload
 from .config import MAX_IMAGE_BYTES, MAX_IMAGES_PER_TRADE
 from .db import get_db
 from .images import EXTENSIONS, image_type
-from .models import Day, Screenshot, Trade, User, Week
-from .schemas import DayFields, TradeFields, UserSettings, WeekFields, day_out, settings_out, trade_fields, week_out
+from .models import Day, Notebook, Screenshot, Trade, User, Week
+from .schemas import DayFields, NotebookFields, TradeFields, UserSettings, WeekFields, day_out, notebook_out, settings_out, trade_fields, week_out
 from .security import current_user
 
 router = APIRouter(prefix="/api/backup")
@@ -30,7 +30,7 @@ FORMAT = "trading-journal-backup"
 MAX_TRADES_FILE = 20 * 1024 * 1024
 COLUMNS = ["date", "time", "pair", "dir", "entry", "stop", "target", "exit", "lots", "size", "session", "plan",
            "emotion", "rating", "confluence", "reason", "mistakes", "lesson", "url", "setup", "scenario", "tags", "best",
-           "stop_move", "hit_later"]
+           "stop_move", "hit_later", "account", "money"]
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
 
@@ -42,11 +42,13 @@ def _csv_cell(value: Any) -> Any:
 
 
 def _results(t: Trade) -> list[float | str]:
-    if not t.dir or t.exit is None or t.stop is None or t.stop == t.entry:
+    if not t.dir or t.exit is None:
         return ["", ""]
     move = (t.exit - t.entry) * (1 if t.dir == "BUY" else -1)
-    pnl = "" if not t.lots or not t.size else float(round(move * t.lots * t.size, 2))
-    return [float(round(move / abs(t.entry - t.stop), 2)), pnl]
+    r = "" if t.stop is None or t.stop == t.entry else float(round(move / abs(t.entry - t.stop), 2))
+    if t.money is not None:
+        return [r, float(round(t.money, 2))]
+    return [r, "" if not t.lots or not t.size else float(round(move * t.lots * t.size, 2))]
 
 
 def _write_backup(db: Session, user: User, out: IO[bytes]) -> None:
@@ -70,6 +72,7 @@ def _write_backup(db: Session, user: User, out: IO[bytes]) -> None:
             "format": FORMAT, "version": 2, "saved_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"), "trades": rows,
             "days": [day_out(d) for d in db.scalars(select(Day).where(Day.user_id == user.id).order_by(Day.date))],
             "weeks": [week_out(w) for w in db.scalars(select(Week).where(Week.user_id == user.id).order_by(Week.monday))],
+            "notebook": [notebook_out(n) for n in db.scalars(select(Notebook).where(Notebook.user_id == user.id).order_by(Notebook.updated_at))],
             "settings": settings_out(user) if user.settings else None,
         }
         archive.writestr("trades.json", json.dumps(content, ensure_ascii=False, indent=1), zipfile.ZIP_DEFLATED)
@@ -140,6 +143,14 @@ def _load_notes(db: Session, user: User, content: dict) -> int:
                 have.add(date)
                 db.add(item)
                 added += 1
+        have = set(db.scalars(select(Notebook.id).where(Notebook.user_id == user.id)))
+        for raw in content.get("notebook") or []:
+            page_id = uuid.uuid5(user.id, str(raw["id"]))  # never clashes with another account's page
+            if page_id in have or uuid.UUID(raw["id"]) in have:
+                continue
+            have.add(page_id)
+            db.add(Notebook(id=page_id, user_id=user.id, **NotebookFields.model_validate(raw).model_dump()))
+            added += 1
         if content.get("settings") and not user.settings:
             user.settings = UserSettings.model_validate(content["settings"]).model_dump(mode="json")
     except (ValidationError, ValueError, KeyError, TypeError, AttributeError):
@@ -220,8 +231,9 @@ def _load_csv(db: Session, user: User, file: IO[bytes]) -> dict[str, int]:
             raw[column] = value
         for column in ("confluence", "tags"):
             raw[column] = [part.strip() for part in raw[column].split(",") if part.strip()]
-        for column in ("stop", "target", "exit", "lots", "size", "best"):
+        for column in ("stop", "target", "exit", "lots", "size", "best", "money"):
             raw[column] = raw[column] or None
+        raw["account"] = raw["account"] or "main"
         fields = _check(raw, number)
         if have[_key(fields)] > 0:
             have[_key(fields)] -= 1

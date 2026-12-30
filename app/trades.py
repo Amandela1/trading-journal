@@ -10,7 +10,7 @@ from .config import MAX_STORAGE_BYTES
 from .db import get_db
 from .images import image_type
 from .models import Screenshot, Trade, User
-from .schemas import TradeIn, trade_out
+from .schemas import ImportIn, TradeIn, trade_out
 from .security import current_user, now
 
 router = APIRouter(prefix="/api")
@@ -62,6 +62,22 @@ def create_trade(body: TradeIn, user: User = Depends(current_user), db: Session 
     db.add(trade)
     db.flush()
     return _save(db, user, trade, body)
+
+
+@router.post("/trades/import")
+def import_trades(body: ImportIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """Adds trades from a broker's file. The same trade always gets the same id, so loading a file twice adds nothing."""
+    wanted: dict[uuid.UUID, dict] = {}
+    for item in body.trades:
+        fields = item.model_dump(exclude={"ref"})
+        name = item.ref or "|".join(str(fields[k]) for k in ("date", "time", "pair", "dir", "entry", "exit", "lots"))
+        wanted.setdefault(uuid.uuid5(user.id, f"import:{item.account}:{name}"), fields)
+    # Trades deleted on purpose are skipped too, so they do not come back.
+    have = set(db.scalars(select(Trade.id).where(Trade.id.in_(wanted), Trade.user_id == user.id)))
+    added = [Trade(id=i, user_id=user.id, **fields) for i, fields in wanted.items() if i not in have]
+    db.add_all(added)
+    db.commit()
+    return {"added": len(added), "skipped": len(body.trades) - len(added), "trades": [trade_out(t) for t in added]}
 
 
 @router.put("/trades/{trade_id}")
