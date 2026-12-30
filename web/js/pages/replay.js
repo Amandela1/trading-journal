@@ -12,8 +12,9 @@ const zone = () => store.settings.timezone;
 const signed = (dir) => dir === 'BUY' ? 1 : -1;
 const priced = (t) => (v) => v.toFixed(Math.min(5, Math.max(...[t.entry, t.stop, t.target, t.exit].filter((x) => x !== null).map((x) => (String(x).split('.')[1] || '').length), 1)));
 
-async function candlesFor(t) {
-  const range = window_(t), read = await api('POST', '/candles/read', range), all = unpack(read.days);
+/** `near` leaves out the ten weeks before the trade, which only the 4H and Day charts need. */
+async function candlesFor(t, near = false) {
+  const range = window_(t), read = await api('POST', '/candles/read', near ? {...range, start: range.fine} : range), all = unpack(read.days);
   const has = (list) => list.some((k) => k.step < 60 && Math.abs(k.t - minuteOf(t.date, '12:00', zone())) < 1080);
   if (has(all) || !store.has_feed || !/^[A-Z]{6}$/.test(t.pair)) return has(all) ? all : null;
   const fetched = unpack((await api('POST', '/candles/fetch', range)).days);
@@ -162,7 +163,7 @@ function player(t, all) {
   addEventListener('keydown', keys);
 
   drawJumps();
-  page.append(h('div.stage', h('div.deck', h('div.head', frames, h('div.when', clock, state)), box, h('div.controls', h('button.btn2.step', {type: 'button', 'aria-label': 'One candle back', onclick: () => nextBar(-1)}, '‹'), play, h('button.btn2.step', {type: 'button', 'aria-label': 'One candle on', onclick: () => nextBar(1)}, '›'), pace, jumps), live, h('p.credit', h('a', {href: 'https://www.tradingview.com/', target: '_blank', rel: 'noopener'}, 'TradingView Lightweight Charts™'), ' © 2026 TradingView, Inc. Prices can differ from your broker’s by a few cents.')),
+  page.append(h('div.stage', h('div.deck', h('div.head', frames, h('div.when', clock, state)), box, h('div.controls', h('button.btn2.step', {type: 'button', 'aria-label': 'One candle back', onclick: () => nextBar(-1)}, '‹'), play, h('button.btn2.step', {type: 'button', 'aria-label': 'One candle on', onclick: () => nextBar(1)}, '›'), pace, jumps), live, h('p.credit', h('a', {href: 'https://www.tradingview.com/', target: '_blank', rel: 'noopener'}, 'TradingView Lightweight Charts™'), ' © 2026 TradingView, Inc. Prices can differ a little from your broker’s.')),
     h('aside.stack', story)));
   story.append(h('section.panel', h('h2', 'Watch it again'), h('p', entryAt === null ? 'Your entry was not found in these candles.' : 'It starts three hours before your entry, with everything after it hidden. It pauses by itself when you get in and when you get out.'), h('p.quiet', 'Space plays and pauses. The arrow keys move one candle.'), h('div.actions', button('Skip to the end of the trade', () => jump(exitAt ?? fine.length - 1), 'link'))), entryAt === null ? marksPanel() : '');
   import('../candlechart.js').then(({candleChart}) => {
@@ -190,18 +191,21 @@ function checkAll(trades) {
   const status = h('p.quiet', {role: 'status'}), out = h('div.stack'), message = h('p.bad', {role: 'alert'});
   const run = async () => {
     start.disabled = true; out.replaceChildren(); message.textContent = '';
-    const rows = [], z = zone();
-    let missing = 0, unclear = 0;
-    for (const [i, t] of trades.entries()) {
-      status.textContent = `Checking ${i + 1} of ${trades.length}…`;
+    const found = [], z = zone(), queue = [...trades.entries()];
+    let missing = 0, unclear = 0, done = 0;
+    const check = async (i, t) => {
       let all = null;
-      try { all = await candlesFor(t); } catch (error) { if (error.status === 429) { message.textContent = error.message; break; } }
-      if (!all) { missing += 1; continue; }
+      try { all = await candlesFor(t, true); } catch (error) { if (error.status === 429) { message.textContent = error.message; queue.length = 0; return; } }
+      if (!all) { missing += 1; return; }
       const fine = fineOnly(all), spot = spotOf(fine, t);
-      if (!spot || spot.exitAt === null || !spot.fits && !spot.byHand) { unclear += 1; continue; }
+      if (!spot || spot.exitAt === null || !spot.fits && !spot.byHand) { unclear += 1; return; }
       const m = measure(fine, spot, t), price = priced(t), fields = {best: t.best ?? Number(price(m.best)), hit_later: t.hit_later || (m.after ? m.after.why === 'target' ? 'Yes' : 'No' : ''), time: wallOf(fine[spot.entryAt].t, z).slice(11), ended: wallOf(fine[spot.exitAt].t, z)};
-      if (Object.entries(fields).some(([k, v]) => t[k] !== v)) rows.push({t, fields, m, even: t.won === 0 && !spot.byHand});
-    }
+      if (Object.entries(fields).some(([k, v]) => t[k] !== v)) found[i] = {t, fields, m, even: t.won === 0 && !spot.byHand};
+    };
+    const worker = async () => { while (queue.length) { await check(...queue.shift()); done += 1; status.textContent = `Checked ${done} of ${trades.length}…`; } };
+    status.textContent = `Checking ${plural(trades.length, 'trade')}…`;
+    await Promise.all(Array.from({length: store.has_feed ? 1 : 4}, worker));  // one at a time with a data key, which has a limit for each minute
+    const rows = found.filter(Boolean);
     status.textContent = [`${plural(rows.length, 'trade')} can be filled in.`, missing ? `${plural(missing, 'trade')} without candles.` : '', unclear ? `${plural(unclear, 'trade')} where the prices don’t match these candles.` : ''].filter(Boolean).join(' ');
     start.disabled = false;
     if (!rows.length) return;

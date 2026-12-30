@@ -251,6 +251,7 @@ details > .grid, details > ul { margin-top: 10px; }
 .grid.three input { padding-inline: 10px; appearance: textfield; }
 .grid.three input::-webkit-inner-spin-button { display: none; }
 .replay .plain.tight li { gap: 10px; }
+.stack > :is(p, .stack):empty { display: none; }
 .replay .plain.tight b { font-size: 17px; }
 .answer { min-height: 1.5em; }
 .plain.stored li { grid-template-columns: 1fr auto; align-items: center; }
