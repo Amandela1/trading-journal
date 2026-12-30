@@ -1,12 +1,5 @@
-// What TradingView's chart has to be told: the pair and the time zone, in its own words.
+// The time zone of TradingView's chart, in the words it knows.
 import {offsetAt} from './replay.js';
-
-const OANDA_NAMES = {NAS100: 'NAS100USD', US100: 'NAS100USD', US30: 'US30USD', SPX500: 'SPX500USD', US500: 'SPX500USD', GER40: 'DE30EUR', UK100: 'UK100GBP', USOIL: 'WTICOUSD'};
-/** What TradingView calls a pair on OANDA's feed. Endings that brokers add, as in XAUUSD.m, are left out. */
-export function oandaSymbol(pair) {
-  const name = pair.toUpperCase().replace(/[^A-Z0-9]/g, ''), known = Object.keys(OANDA_NAMES).find((k) => name.startsWith(k));
-  return `OANDA:${known ? OANDA_NAMES[known] : /^[A-Z]{6}/.test(name) ? name.slice(0, 6) : name}`;
-}
 
 const ZONES = [
   'Etc/UTC', 'Africa/Nairobi', 'Africa/Cairo', 'Africa/Casablanca', 'Africa/Johannesburg', 'Africa/Lagos', 'America/Anchorage', 'America/Bogota', 'America/Chicago', 'America/Los_Angeles', 'America/Mexico_City',

@@ -1,5 +1,6 @@
 import {api} from '../api.js';
 import {recoveryCode} from '../entry.js';
+import {pairBox} from '../pairbox.js';
 import {choose, homeOf, load, restoreTrade, saveSettings, store} from '../store.js';
 import {area, attempt, button, day, field, h, input, linesIn, numberIn, plural, select, side, toast, unsaved} from '../ui.js';
 
@@ -60,7 +61,7 @@ function accounts() {
 export function settingsPage(part) {
   if (part) requestAnimationFrame(() => document.getElementById(part)?.scrollIntoView());
   const s = store.settings, name = input('text', store.name, {maxLength: 60, autocomplete: 'given-name'}), zone = select(Intl.supportedValuesOf('timeZone').concat(s.timezone).filter((z, i, all) => all.indexOf(z) === i).sort(), s.timezone);
-  const theme = select([['system', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], s.theme, {onchange: () => applyTheme(theme.value)}), pair = input('text', s.pair, {maxLength: 20}), lots = input('number', s.lots);
+  const theme = select([['system', 'Same as my device'], ['light', 'Light'], ['dark', 'Dark']], s.theme, {onchange: () => applyTheme(theme.value)}), pair = pairBox(s.pair), lots = input('number', s.lots);
   const checklist = area(s.checklist.join('\n'), {rows: 6}), tags = area(s.tags.join('\n'), {rows: 6});
   const old = input('password', '', {autocomplete: 'current-password', required: true}), next = input('password', '', {autocomplete: 'new-password', required: true, minLength: 12, maxLength: 200});
   const confirmRecovery = input('password', '', {autocomplete: 'current-password', required: true}), confirmDelete = input('password', '', {autocomplete: 'current-password', required: true});
@@ -76,7 +77,7 @@ export function settingsPage(part) {
   }});
   const guard = (node) => { node.addEventListener('input', () => { unsaved.dirty = true; }); return node; };
   return h('div.page', h('header.title', h('div', h('h1', 'Settings'), h('p.quiet', store.email))),
-    block('You', null, guard(form(h('div.grid.two', field('Your name', name), field('Time zone', zone), field('Look', theme), field('Pair you trade most', pair), field('Usual lots', lots)), 'Save', async () => {
+    block('You', null, guard(form(h('div.grid.two', field('Your name', name), field('Time zone', zone), field('Look', theme), field('Pair you trade most', pair, 'New trades start with it. You can change it on each trade'), field('Usual lots', lots)), 'Save', async () => {
       if (name.value.trim() !== store.name) { await api('PUT', '/name', {name: name.value.trim()}); store.name = name.value.trim(); }
       await saveSettings({timezone: zone.value, theme: theme.value, pair: pair.value, lots: numberIn(lots)});
     }, 'Saved.'))),

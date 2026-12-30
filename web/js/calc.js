@@ -1,22 +1,9 @@
 // Every number in the journal is worked out here, from the trades alone.
 
+import {pipSize} from './markets.js';
+
 const round2 = (v) => Math.round((v + Number.EPSILON * Math.sign(v)) * 100) / 100 || 0;
 const sum = (items, pick) => round2(items.reduce((total, item) => total + (pick(item) || 0), 0));
-
-/** What traders call one pip. Gold counts in 0.1, indices and crypto in whole points. */
-export function pipSize(pair) {
-  if (pair.includes('JPY')) return 0.01;
-  if (pair.includes('XAU')) return 0.1;
-  if (pair.includes('XAG')) return 0.01;
-  return /^[A-Z]{3}[/_-]?[A-Z]{3}$/.test(pair) && !/BTC|ETH|SOL|XRP/.test(pair) ? 0.0001 : 1;
-}
-
-const POINT_VALUES = {XAU: 100, XAG: 5000, NAS: 1};
-/** Dollars for one lot when price moves by 1.00, for the pairs most people trade. Null when it depends on the broker. */
-export function pointValue(pair) {
-  const name = pair.toUpperCase(), known = Object.keys(POINT_VALUES).find((k) => name.includes(k));
-  return known ? POINT_VALUES[known] : /^(EUR|GBP|AUD|NZD)[/_-]?USD$/.test(name) ? 100_000 : null;
-}
 
 // Closing within 0.05R of the entry is a break-even, since the spread moves the exit by a few cents.
 const EVEN = 0.05;
@@ -167,7 +154,8 @@ export function breakdown(results, by, value = (t) => t.r) {
 }
 
 /** Largest size in steps of 0.01 lots that keeps the loss at the stop within the limit. */
-export function lotSize({account, percent, entry, stop, perPoint = 100}) {
+export function lotSize({account, percent, entry, stop, perPoint}) {
+  if (!(perPoint > 0)) return null;  // never a guess: gold's number on a currency pair would be a thousand times too many lots
   const dist = entry !== null && stop !== null ? Math.abs(entry - stop) : 0;
   if (!dist) return null;
   const limit = account && percent ? account * percent / 100 : null;

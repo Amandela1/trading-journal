@@ -1,4 +1,5 @@
 import {lotSize} from '../calc.js';
+import {lotValue, pairBox} from '../pairbox.js';
 import {cleanRun, dayStatus} from '../rules.js';
 import {greeting, isBacktest, saveDay, store, today, unit} from '../store.js';
 import {addDays, area, attempt, both, button, field, fmt, go, h, hideMoney, input, longDay, numberIn, plural, select, shortDay, side, toast, tone, unsaved} from '../ui.js';
@@ -19,7 +20,7 @@ export function beads(date) {
     h('p.legend', h('span', h('i.full.traded'), 'Traded and kept every rule'), h('span', h('i.full'), 'No trade')));
 }
 
-export function checkBeforeTrade(left) {
+export function checkBeforeTrade(left, usual = store.settings.pair) {
   const {rules, checklist, setups} = store.settings, steps = [...checklist], limit = rules.max_risk === null ? null : left === null ? rules.max_risk : Math.min(rules.max_risk, left);
   const boxes = h('div.ticks'), verdict = h('p.verdict', {role: 'status'}), size = h('div.size', {role: 'status'});
   const draw = (list) => { boxes.replaceChildren(...list.map((text) => h('label', input('checkbox', 'on'), h('span', text)))); judge(); };
@@ -29,18 +30,21 @@ export function checkBeforeTrade(left) {
     verdict.classList.toggle('good', all.length > 0 && done === all.length);
   };
   const pick = select([['', 'Your general checklist'], ...setups.filter((s) => s.steps.length).map((s) => [s.name, s.name])], '', {onchange: () => draw(setups.find((s) => s.name === pick.value)?.steps || steps)});
-  const entry = input('number', ''), stop = input('number', ''), perPoint = input('number', 100), account = input('number', limit ?? '');
+  const pair = pairBox(usual), entry = input('number', ''), stop = input('number', ''), perPoint = lotValue(pair, entry), account = input('number', limit ?? '');
   const work = () => {
-    const s = lotSize({account: numberIn(account), percent: 100, entry: numberIn(entry), stop: numberIn(stop), perPoint: numberIn(perPoint) || 100});
-    size.replaceChildren(...(!s ? [h('p.quiet', 'Enter the entry and the stop.')] : s.lots === null ? [h('p.quiet', 'Enter the most you want to lose.')]
+    const s = lotSize({account: numberIn(account), percent: 100, entry: numberIn(entry), stop: numberIn(stop), perPoint: numberIn(perPoint.box)});
+    size.replaceChildren(...(!numberIn(entry) || !numberIn(stop) ? [h('p.quiet', 'Enter the entry and the stop.')] : !numberIn(perPoint.box) ? [h('p.quiet', `Enter what 1 lot of ${pair.value || 'this pair'} is worth, under $ per point.`)] : !s ? [h('p.quiet', 'The entry and the stop can’t be the same.')] : s.lots === null ? [h('p.quiet', 'Enter the most you want to lose.')]
       : s.lots < 0.01 ? [h('p.bad', `Even 0.01 lots risks ${fmt.cash(s.smallest)}. The stop is too far for this limit.`)]
         : [h('p.lots', `${s.lots.toFixed(2)} lots`), h('p.quiet', `Loses ${fmt.cash(s.risk)} if the stop is hit.`)]));
   };
   boxes.addEventListener('change', judge);
-  const calculator = h('div', {oninput: work}, h('h3', 'Lot size'), h('div.grid.two', field('Entry', entry), field('Stop loss', stop), field('Most you can lose ($)', account), field('$ per point, 1 lot', perPoint, '100 for gold')), size);
+  const calculator = h('div', {oninput: work}, h('h3', 'Lot size'), h('div.grid.two', field('Pair', pair), field('Most you can lose ($)', account), field('Entry', entry), field('Stop loss', stop), perPoint.field), size);
   draw(steps);
   work();
-  return h('section.sheet.split', h('div', h('h3', 'Before you enter'), setups.some((s) => s.steps.length) ? pick : null, boxes, verdict), calculator);
+  const section = h('section.sheet.split', h('div', h('h3', 'Before you enter'), setups.some((s) => s.steps.length) ? pick : null, boxes, verdict), calculator);
+  /** Another pair starts with empty prices, so gold's entry is never used for a currency. */
+  section.usePair = (name) => { pair.value = name; entry.value = ''; stop.value = ''; pair.dispatchEvent(new Event('input', {bubbles: true})); };
+  return section;
 }
 
 function scenarioRow(value = {title: '', then: ''}) {

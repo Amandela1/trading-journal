@@ -1,7 +1,7 @@
 // Run with: node --test tests/calc.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {breakdown, byDay, curve, lotSize, pipSize, running, stats, summary, withResults, work} from '../web/js/calc.js';
+import {breakdown, byDay, curve, lotSize, running, stats, summary, withResults, work} from '../web/js/calc.js';
 
 const base = {id: '1', date: '2026-05-01', time: '', pair: 'XAUUSD', dir: 'SELL', entry: 4000, stop: 4010, target: 3970, exit: 3970, lots: 0.03, size: 100, plan: 'Yes', emotion: 'Calm', session: 'London', confluence: ['EMA', 'Trend', 'News'], tags: [], best: null};
 const make = (changes) => ({...base, ...changes});
@@ -37,11 +37,12 @@ test('filters by pair and date, and copes with nothing to show', () => {
 });
 
 test('lot size never risks more than the limit', () => {
-  assert.deepEqual(lotSize({account: 5000, percent: 1, entry: 4000, stop: 4010}), {dist: 10, limit: 50, lots: 0.05, risk: 50, smallest: 10});
-  assert.equal(lotSize({account: 5000, percent: 1, entry: 4000, stop: 4011}).lots, 0.04);
-  assert.equal(lotSize({account: 500, percent: 1, entry: 4000, stop: 4010}).lots, 0);
-  assert.equal(lotSize({account: null, percent: 1, entry: 4000, stop: 4010}).lots, null);
-  assert.equal(lotSize({account: 500, percent: 1, entry: 4000, stop: 4000}), null);
+  assert.deepEqual(lotSize({account: 5000, percent: 1, entry: 4000, stop: 4010, perPoint: 100}), {dist: 10, limit: 50, lots: 0.05, risk: 50, smallest: 10});
+  assert.equal(lotSize({account: 5000, percent: 1, entry: 4000, stop: 4011, perPoint: 100}).lots, 0.04);
+  assert.equal(lotSize({account: 500, percent: 1, entry: 4000, stop: 4010, perPoint: 100}).lots, 0);
+  assert.equal(lotSize({account: null, percent: 1, entry: 4000, stop: 4010, perPoint: 100}).lots, null);
+  assert.equal(lotSize({account: 500, percent: 1, entry: 4000, stop: 4000, perPoint: 100}), null);
+  assert.equal(lotSize({account: 500, percent: 1, entry: 1.1, stop: 1.09}), null, 'no guess when the worth of a lot is not known');
 });
 
 test('the broker’s own result wins over the estimate, and a few cents is still a break-even', () => {
@@ -56,8 +57,7 @@ test('a closed trade without a stop has dollars and pips but no R', () => {
   assert.deepEqual([s.n, s.wins, s.pnl, s.totalR, s.avgR, s.noStop], [2, 2, 180, 3, 3, 1]);
 });
 
-test('pips', () => {
-  assert.deepEqual(['XAUUSD', 'XAGUSD', 'EURUSD', 'USDJPY', 'NAS100', 'BTCUSD', 'EUR/USD'].map(pipSize), [0.1, 0.01, 0.0001, 0.01, 1, 1, 0.0001]);
+test('pips of a trade', () => {
   assert.equal(work(make({pair: 'EURUSD', dir: 'BUY', entry: 1.1, stop: 1.098, exit: 1.1025})).pips, 25);
 });
 

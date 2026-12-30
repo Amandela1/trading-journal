@@ -23,6 +23,7 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 
 - **Dashboard:** ten cards and nine panels to choose from. Drag them into your own order. Count results in dollars, percent, R or pips, or hide every amount with one button.
 - **Import:** reads trade history from MetaTrader 4 and 5, TradingView, and most broker files in CSV, Excel or HTML. It shows what it read, spots trades you already logged, and never adds a trade twice.
+- **Any market:** gold, currencies, indices, crypto or any name you type. The lot size follows the pair, and when the worth of a lot can't be known the journal asks instead of guessing.
 - **Live chart:** TradingView's chart with OANDA prices, your moving averages and drawing tools, next to the answer to "may I trade now?" and your lot size.
 - **Trade replay:** six candle sizes, four speeds, and it pauses by itself when you get in and out. It can fill in the best price, the times and whether your target was hit later, for one trade or for all of them.
 - **Backtesting:** buy and sell now or at a price, pull the stop and target on the chart, skip to the London or New York open, moving averages, the high and low of the day and week before, and results for each run.
@@ -63,7 +64,7 @@ flowchart LR
 
 ### Decisions worth explaining
 
-- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js), [`broker.js`](web/js/broker.js), [`replay.js`](web/js/replay.js), [`backtest.js`](web/js/backtest.js) and [`tradingview.js`](web/js/tradingview.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
+- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js), [`broker.js`](web/js/broker.js), [`replay.js`](web/js/replay.js), [`backtest.js`](web/js/backtest.js), [`tradingview.js`](web/js/tradingview.js) and [`markets.js`](web/js/markets.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
 - **Order matters.** "Stop after a win" depends on which trade came first. Trades logged without a time are placed by their session.
 - **Screenshots live in the database.** Free hosting wipes files saved next to the app on every restart. One database also means one backup.
 - **Broker files are read in the browser.** Only the trades you tick are sent. Each one gets an id worked out from the broker's own number, so loading a file twice changes nothing.

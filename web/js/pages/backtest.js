@@ -1,7 +1,8 @@
 import {api} from '../api.js';
 import {advance, ema, emaAt, enter, keyLevels, kindOf, leave, next, problem, toTrade, worth} from '../backtest.js';
-import {breakdown, lotSize, pointValue, running, summary, withResults} from '../calc.js';
+import {breakdown, lotSize, running, summary, withResults} from '../calc.js';
 import {equity, groupBars} from '../charts.js';
+import {aboutLot, pointValue} from '../markets.js';
 import {bucket, group, lasted, minuteOf, offsetAt, STEPS, tradingDay, unpack, wallOf} from '../replay.js';
 import {dayStatus, judge} from '../rules.js';
 import {choose, deleteBacktest, realAccounts, saveBacktest, saveTrade, startBacktest, store, TESTS, today} from '../store.js';
@@ -386,23 +387,25 @@ function openTest(id) {
 function starter(cover) {
   const ready = cover.filter((c) => c.step < 60), pairs = [...new Set([...ready.map((c) => c.pair), ...(store.has_feed ? [store.settings.pair, 'XAUUSD', 'EURUSD', 'GBPUSD'].filter(byItself) : [])])], favourite = pairs.includes(store.settings.pair) ? store.settings.pair : pairs[0];
   const edges = (name) => { const c = ready.find((x) => x.pair === name); return byItself(name) ? [addDays(today(), -700), addDays(today(), -3)] : [addDays(c.first, 1), c.last]; };
-  const pair = select(pairs, favourite), from = input('date', '', {required: true}), name = input('text', '', {maxLength: 60, placeholder: 'Named after the pair and the day'}), balance = input('number', realAccounts().find((a) => a.balance)?.balance ?? 1000, {required: true}), risk = input('number', store.settings.rules.max_risk ?? 10, {required: true}), size = input('number', pointValue(favourite), {required: true}), spread = input('number', '', {placeholder: 'none'}), hint = h('small'), message = h('p.bad', {role: 'alert'}), save = h('button.btn', {type: 'submit'}, 'Start');
+  const pair = select(pairs, favourite), from = input('date', '', {required: true}), name = input('text', '', {maxLength: 60, placeholder: 'Named after the pair and the day'}), balance = input('number', realAccounts().find((a) => a.balance)?.balance ?? 1000, {required: true}), risk = input('number', store.settings.rules.max_risk ?? 10, {required: true}), size = input('number', pointValue(favourite)), worth_ = h('small'), more = h('details'), spread = input('number', '', {placeholder: 'none'}), hint = h('small'), message = h('p.bad', {role: 'alert'}), save = h('button.btn', {type: 'submit'}, 'Start');
   const random = () => {
     const [first, last] = edges(pair.value), days = [];
     for (let d = first; d <= last; d = addDays(d, 1)) if (new Date(`${d}T00:00:00Z`).getUTCDay() % 6) days.push(d);
     const room = Math.min(14, Math.floor(days.length / 3)), middle = days.slice(room, days.length - room);  // some past to look at, some future to play
     from.value = middle[Math.floor(Math.random() * middle.length)] || first;
   };
-  const fit = () => { const [first, last] = edges(pair.value); from.min = first; from.max = last; if (!from.value || from.value < first || from.value > last) random(); hint.textContent = `Any day from ${day(first)} to ${day(last)}`; size.value = pointValue(pair.value) ?? ''; };
+  const fit = () => { const [first, last] = edges(pair.value); from.min = first; from.max = last; if (!from.value || from.value < first || from.value > last) random(); hint.textContent = `Any day from ${day(first)} to ${day(last)}`; size.value = pointValue(pair.value) ?? ''; worth_.textContent = aboutLot(pair.value); more.open = !size.value; };
+  more.append(h('summary', 'More'), h('div.grid', field('Name', name), field('Spread', spread, 'What your broker charges, as a price. It comes off every result'), field('$ per point, 1 lot', size, worth_)));
   pair.addEventListener('change', fit);
   fit();
   return h('section.sheet.stack', h('div', h('h2', 'Start a new one'), h('p.quiet', 'Pick a day you don’t remember. That keeps it honest.')), h('form.stack', {onsubmit: async (event) => {
     event.preventDefault();
+    if (!numberIn(size)) { more.open = true; size.focus(); message.textContent = `Fill in what 1 lot of ${pair.value} is worth, under $ per point.`; return; }
     const at = minuteOf(from.value, '00:00', zone()), view = store.backtests[0]?.state.view;
     const made = await attempt(save, message, () => startBacktest({name: name.value.trim() || `${pair.value} from ${day(from.value)}`, pair: pair.value, started: at, at, balance: numberIn(balance), risk: numberIn(risk), size: numberIn(size), spread: numberIn(spread) || null, ...(view ? {state: {view: {...view, lines: []}}} : {})}));
     if (made) go(`#/backtest/${made.id}`);
   }}, h('div.grid', field('Pair', pair), h('div.stack.close', h('label.field', h('span', 'Start on'), from, hint), button('Surprise me', random, 'link')), field('Balance ($)', balance), field('Risk on each trade ($)', risk, store.settings.rules.max_risk ? 'From your rules' : null)),
-  h('details', h('summary', 'More'), h('div.grid', field('Name', name), field('Spread', spread, 'What your broker charges, as a price. It comes off every result'), field('$ per point, 1 lot', size, '100 for gold'))), message, h('div.actions', save)));
+  more, message, h('div.actions', save)));
 }
 
 export function backtestPage(id) {

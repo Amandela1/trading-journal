@@ -1,5 +1,7 @@
 import {api} from '../api.js';
-import {lotSize, pointValue, work} from '../calc.js';
+import {lotSize, work} from '../calc.js';
+import {pointValue} from '../markets.js';
+import {lotValue, pairBox} from '../pairbox.js';
 import {check, chosen, deleteTrade, homeOf, now, restoreTrade, saveTrade, store, TESTS, today} from '../store.js';
 import {area, attempt, button, field, fmt, go, h, hideMoney, input, numberIn, select, shortDay, toast, tone, unsaved} from '../ui.js';
 
@@ -25,9 +27,9 @@ export function tradePage(id) {
   let images = [...t.images], uploading = 0, alive = true;
 
   const f = {
-    date: input('date', t.date), time: input('time', t.time), pair: input('text', t.pair, {maxLength: 20, list: 'pairs', autocapitalize: 'characters', autocomplete: 'off'}),
+    date: input('date', t.date), time: input('time', t.time), pair: pairBox(t.pair),
     dir: select([['', 'Choose'], ['SELL', 'Sell'], ['BUY', 'Buy']], t.dir), entry: input('number', t.entry), stop: input('number', t.stop), target: input('number', t.target),
-    lots: input('number', t.lots), size: input('number', t.size ?? pointValue(t.pair)), exit: input('number', t.exit), ended: input('datetime-local', t.ended), best: input('number', t.best),
+    lots: input('number', t.lots), exit: input('number', t.exit), ended: input('datetime-local', t.ended), best: input('number', t.best),
     session: select([['', 'Choose'], 'Asian', 'London', 'London/NY Overlap', 'New York'], t.session), emotion: select([['', 'Choose'], 'Calm', 'Confident', 'Anxious', 'FOMO', 'Revenge', 'Bored'], t.emotion),
     plan: select([['', 'Choose'], 'Yes', 'Partially', 'No'], t.plan), rating: select([['', 'Choose'], 'A+', 'A', 'B', 'C', 'D'], t.rating),
     setup: select([['', 'None'], ...new Set([...s.setups.map((x) => x.name), t.setup].filter(Boolean))], t.setup),
@@ -35,6 +37,8 @@ export function tradePage(id) {
     account: select((practice ? [TESTS] : s.accounts).map((a) => [a.id, a.name]), current ? homeOf(t).id : s.accounts.some((a) => a.id === chosen()?.id) ? chosen().id : s.accounts[0].id), money: input('number', t.money, {min: null, inputMode: 'text'}),
     reason: area(t.reason), mistakes: area(t.mistakes), lesson: area(t.lesson), url: input('url', t.url, {maxLength: 500, placeholder: 'https://'}),
   };
+  const perPoint = lotValue(f.pair, f.entry, t.size ?? null);
+  f.size = perPoint.box;
   const scenario = select([]), confluence = pills(CONFLUENCE, t.confluence), tags = pills(s.tags, t.tags);
   const strip = h('div.strip', {role: 'status'}), alarm = h('div.alarm', {hidden: true, role: 'status'}), shots = h('div.shots'), message = h('p.bad', {role: 'alert'}), after = h('div.stack'), sizeHint = h('small');
 
@@ -54,12 +58,13 @@ export function tradePage(id) {
   const update = () => {
     const v = read(), w = work(v), {max_risk: limit} = s.rules, facts = [];
     if (w.risk !== null) facts.push(fact('Risk', fmt.cash(w.risk), limit && w.risk > limit * 1.01 ? 'bad' : ''));
+    if (v.entry && v.stop && !v.size) facts.push(h('span.bad', 'Fill in $ per point to see your risk in dollars.'));
     if (w.rr !== null) facts.push(fact('Planned', `${fmt.num(w.rr)}R`));
     if (w.r !== null) facts.push(fact('Result', fmt.r(w.r), tone(w.won)));
     if (w.pnl !== null) facts.push(fact(v.money === null ? 'About' : 'Real result', fmt.usd(w.pnl), tone(w.pnl)));
     if (w.r !== null && w.bestR !== null && w.bestR - Math.max(0, w.r) >= 0.1) facts.push(fact('Given back', `${fmt.num(w.bestR - Math.max(0, w.r))}R`, 'bad'));
     strip.replaceChildren(...(facts.length ? facts : [h('span.quiet', 'Add the entry and the stop to see your risk.')]));
-    const fit = limit && v.entry && v.stop ? lotSize({account: limit, percent: 100, entry: v.entry, stop: v.stop, perPoint: v.size || 100}) : null;
+    const fit = limit && v.entry && v.stop ? lotSize({account: limit, percent: 100, entry: v.entry, stop: v.stop, perPoint: v.size}) : null;
     sizeHint.replaceChildren(...(fit && fit.lots >= 0.01 && fit.lots !== v.lots ? [button(`Use ${fit.lots.toFixed(2)} for your ${fmt.cash(limit)} limit`, () => { f.lots.value = fit.lots; unsaved.dirty = true; update(); }, 'link')] : []));
     const broken = v.date && v.entry ? check(v) : [];
     alarm.hidden = !broken.length;
@@ -103,25 +108,28 @@ export function tradePage(id) {
     }
   };
   const removeButton = button('Delete trade', remove, 'btn2.bad');
+  const lotsField = field('Lots', f.lots, sizeHint), more = h('div.grid', field('Session', f.session), field('Rating', f.rating), field('TradingView link', f.url));
+  /** What a lot is worth sits with the extras when the journal knows it, and next to the lots when only the trader does. */
+  const placeSize = () => { if (pointValue(f.pair.value, 1) === null && !(current && current.size && f.pair.value === current.pair)) lotsField.after(perPoint.field); else more.append(perPoint.field); };
   const form = h('form.stack', {novalidate: true, onsubmit: submit,
     oninput: (event) => {
       unsaved.dirty = true;
-      if (event.target === f.pair) { const value = pointValue(f.pair.value); if (value) f.size.value = value; }
+      if (event.target === f.pair) placeSize();
       if (event.target === f.date) drawScenarios();
       if (event.target === scenario && scenario.value) f.plan.value = scenario.value === NOT_PLANNED ? 'No' : f.plan.value === 'No' || !f.plan.value ? 'Yes' : f.plan.value;
       update();
     },
     onpaste: (event) => { const files = [...(event.clipboardData?.files || [])]; if (files.some((x) => x.type.startsWith('image/'))) { event.preventDefault(); upload(files); } }},
-  h('section.sheet.stack', h('h2', 'The trade'), h('div.grid', field('Pair', f.pair), field('Side', f.dir), field('Entry', f.entry), field('Stop loss', f.stop), field('Take profit', f.target), field('Lots', f.lots, sizeHint), field('Date', f.date), field('Time', f.time), s.accounts.length > 1 && !practice ? field('Account', f.account) : null),
+  h('section.sheet.stack', h('h2', 'The trade'), h('div.grid', field('Pair', f.pair), field('Side', f.dir), field('Entry', f.entry), field('Stop loss', f.stop), field('Take profit', f.target), lotsField, field('Date', f.date), field('Time', f.time), s.accounts.length > 1 && !practice ? field('Account', f.account) : null),
     strip, alarm),
   h('section.sheet.stack', h('h2', 'Why you took it'), h('div.grid.two', field('Which scenario from your plan?', scenario), field('Followed the plan?', f.plan), field('Setup', f.setup, s.setups.length ? null : 'Add your setups on the Playbook page'), field('How you felt', f.emotion)),
     h('div', h('h3', 'What lined up'), confluence), field('In your own words', f.reason),
     h('div', field('Chart screenshots', h('input', {type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, onchange: (e) => { upload(e.target.files); e.target.value = ''; }}), 'Or paste one with Ctrl+V'), shots)),
   h('section.sheet.stack', h('h2', 'When it closes'), h('p.quiet', 'Leave this empty while the trade is open.'), h('div.grid.two', field('Exit', f.exit), field('Best price it reached', f.best, 'The furthest it went your way before you were out')),
     h('div.grid.two', field('When it closed', f.ended), field('Real result in dollars, if you know it', f.money, 'From your broker, after costs. Empty means it is worked out from the lots')),
-    after, h('details', h('summary', 'More details'), h('div.grid', field('Session', f.session), field('Rating', f.rating), field('$ per point, 1 lot', f.size), field('TradingView link', f.url)))),
+    after, h('details', h('summary', 'More details'), more)),
   message, h('div.actions', saveButton, button('Close without saving', () => { if (unsaved.mayLeave()) history.length > 1 ? history.back() : go('#/today'); }), current ? removeButton : null));
   after.append(h('div.grid.two', field('Did you move the stop?', f.stop_move), field('Did price hit your target after you were out?', f.hit_later)), h('div', h('h3', 'What went wrong, if anything'), tags), h('div.grid.two', field('More about the mistake', f.mistakes), field('What did it teach you?', f.lesson)));
-  drawScenarios(); drawShots(); update();
-  return h('div.page', h('header.title', h('h1', current ? `${current.pair}, ${shortDay(current.date)}` : 'Log a trade'), current?.dir ? h('div.actions', current.backtest && store.backtests.some((b) => b.id === current.backtest) ? h('a.btn2', {href: `#/backtest/${current.backtest}`}, 'Open its backtest') : null, h('a.btn2', {href: `#/replay/${current.id}`}, 'Replay this trade')) : null), form, h('datalist', {id: 'pairs'}, ['XAUUSD', 'NAS100', 'XAGUSD', 'EURUSD', 'GBPUSD'].map((p) => h('option', {value: p}))));
+  placeSize(); drawScenarios(); drawShots(); update();
+  return h('div.page', h('header.title', h('h1', current ? `${current.pair}, ${shortDay(current.date)}` : 'Log a trade'), current?.dir ? h('div.actions', current.backtest && store.backtests.some((b) => b.id === current.backtest) ? h('a.btn2', {href: `#/backtest/${current.backtest}`}, 'Open its backtest') : null, h('a.btn2', {href: `#/replay/${current.id}`}, 'Replay this trade')) : null), form);
 }

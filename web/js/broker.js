@@ -1,5 +1,5 @@
 // Turns the rows of a broker's file into trades. No page code here, so it can be tested on its own.
-import {pipSize} from './calc.js';
+import {pipSize} from './markets.js';
 
 /** Reads CSV text, whatever separates the columns. */
 export function readCsv(text) {
@@ -116,7 +116,7 @@ export function pairName(text) {
   const s = (raw === raw.toLowerCase() ? raw.toUpperCase() : raw).replace(/([._-](raw|pro|ecn|std|cash|sb|spot|r|m|c|i|x|z)|[a-z.#+!]+)$/, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (s === 'GOLD') return 'XAUUSD';
   if (s === 'SILVER') return 'XAGUSD';
-  if (/^(US100|USTEC|NASDAQ|NDX|NAS)(USD)?$|^NAS100/.test(s)) return 'NAS100';
+  if (/^(US100|NASDAQ|NDX|NAS)(USD)?$|^(NAS100|USTEC)/.test(s)) return 'NAS100';
   return s.replace(/^([A-Z]+\d+)(USD|EUR|GBP|JPY)$/, '$1').slice(0, 20);
 }
 
