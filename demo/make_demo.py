@@ -1,4 +1,5 @@
 """Writes demo/demo-trades.zip: made-up trades with drawn charts, ready for "Load a backup".
+Also writes demo/demo-candles.csv: made-up candles around one of those trades, ready for the Replay page.
 
 Run from the project folder: python demo/make_demo.py
 """
@@ -13,6 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).with_name("demo-trades.zip")
+CANDLES_OUT = Path(__file__).with_name("demo-candles.csv")
 WIDTH, HEIGHT, CANDLES = 1000, 500, 70
 PAIRS = {  # start price, typical stop distance, dollars per point for one lot, decimals
     "XAUUSD": (3400.0, 12.0, 100, 2),
@@ -89,6 +91,28 @@ def management(rng: random.Random, sign: int, entry: float, risk: float, planned
     return {"best": round(entry + sign * risk * reached, digits), "stop_move": "To break-even" if result == 0 else "Not moved", "hit_later": rng.choice(("Yes", "No"))}
 
 
+def candles(rng: random.Random, trade: dict) -> str:
+    """A week of five-minute candles that pass through the trade's entry and end at its target."""
+    entry, target, risk = trade["entry"], trade["target"], abs(trade["entry"] - trade["stop"])
+    sign = 1 if trade["dir"] == "BUY" else -1
+    opened = dt.datetime.fromisoformat(f"{trade['date']}T{trade['time']}+03:00").astimezone(dt.UTC)
+    hour = dt.timedelta(hours=1)
+    points = [(opened - 72 * hour, entry - sign * risk * 5), (opened - 30 * hour, entry + sign * risk * 3), (opened - 5 * hour, entry - sign * risk * 1.6), (opened, entry),
+              (opened + 1.5 * hour, entry - sign * risk * 0.5), (opened + 3 * hour, entry + sign * risk), (opened + 5 * hour, target), (opened + 72 * hour, target + sign * risk * 2)]
+    lines, price, moment, step = ["time,open,high,low,close"], points[0][1], points[0][0], dt.timedelta(minutes=5)
+    for end, aim in points[1:]:
+        while moment < end:
+            left = (end - moment) // step
+            close = aim if left <= 1 else price + (aim - price) / left + rng.gauss(0, risk * 0.07)
+            if opened <= moment < opened + 5 * hour:  # the stop is never touched while the trade is open
+                close = max(close, entry - risk * 0.8) if sign > 0 else min(close, entry + risk * 0.8)
+            high, low = max(price, close) + abs(rng.gauss(0, risk * 0.03)), min(price, close) - abs(rng.gauss(0, risk * 0.03))
+            if moment.weekday() < 5:
+                lines.append(f"{int(moment.timestamp())},{price:.2f},{high:.2f},{low:.2f},{close:.2f}")
+            price, moment = close, moment + step
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     rng = random.Random(7)
     day, trades, days, extra = dt.date(2026, 1, 12), [], [], random.Random(11)
@@ -134,6 +158,9 @@ def main() -> None:
                    "notebook": [{"id": str(uuid.UUID(int=99)), "title": "What moves gold", "body": "London open sets the direction more often than not.\n\nQuiet before big US news. Stay out ten minutes either side.", "pinned": True}],
                    "days": list({d["date"]: d for d in days}.values()), "weeks": [{"monday": "2026-07-06", "worked": "Waiting for the close.", "change": "Stop moving to break-even out of fear.", "focus": "One planned trade a day"}]}
         archive.writestr("trades.json", json.dumps(content, indent=1))
+    played = [t for t in trades if t["pair"] == "XAUUSD" and t["exit"] == t["target"]][-1]
+    CANDLES_OUT.write_text(candles(random.Random(5), played))
+    print(f"{CANDLES_OUT.name}: made-up candles for the {played['pair']} trade of {played['date']}")
     print(f"{OUT.name}: {len(trades)} made-up trades, {OUT.stat().st_size // 1024} KB")
 
 

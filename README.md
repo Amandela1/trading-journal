@@ -11,6 +11,7 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 - **It answers "may I trade now?"** Set limits such as one win a day or $75 at risk, and the journal says *You're clear to trade* or *You had your win. Get off the charts.*
 - **It prices your rule breaks.** Trades that kept every rule are compared with trades that broke one, rule by rule.
 - **It measures trade management.** Add the best price a trade reached, and see how much profit you gave back, what you missed by leaving early, and what a fixed take profit would have made.
+- **It replays your trades.** Watch any trade again candle by candle, with the future hidden. The journal finds your entry and exit on the chart, then shows what a different stop, target or break-even rule would have made.
 - **It rewards staying out.** Clean days fill a string of beads towards your goal. A day without a trade counts.
 
 | Today | The trade form, stopping a mistake |
@@ -21,6 +22,7 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 
 - **Dashboard:** ten cards and nine panels to choose from. Drag them into your own order. Count results in dollars, percent, R or pips, or hide every amount with one button.
 - **Import:** reads trade history from MetaTrader 4 and 5, TradingView, and most broker files in CSV, Excel or HTML. It shows what it read, spots trades you already logged, and never adds a trade twice.
+- **Trade replay:** six candle sizes, four speeds, and it pauses by itself when you get in and out. It can fill in the best price, the times and whether your target was hit later, for one trade or for all of them.
 - **Accounts:** real money, demo, prop firm challenges with their targets and loss limits, and backtests that stay out of the real numbers.
 - **Today:** the plan before trading, the trades you will take, a checklist, a lot-size calculator that never risks more than your limit, and a three-question review.
 - **Daily journal and calendar:** every day's result, trades, plan and review, with a total for each week.
@@ -31,6 +33,8 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 - **Your data stays yours:** one ZIP holds every trade, screenshot, plan, review and note, and loads back in.
 
 ![Import page showing the trades found in a MetaTrader report](docs/import.png)
+
+![Replay of a trade with its entry, stop and target drawn on the candles](docs/replay.png)
 
 It works on a phone, in light or dark.
 
@@ -48,16 +52,19 @@ flowchart LR
 |---|---|
 | Server | Python 3.13, FastAPI, SQLAlchemy 2, Pydantic, Alembic |
 | Database | PostgreSQL |
-| Pages | Plain JavaScript modules and D3. No framework and no build step |
+| Pages | Plain JavaScript modules, D3 and TradingView Lightweight Charts. No framework and no build step |
 | Tests | pytest against a real PostgreSQL, and Node's own test runner |
 | Running it | Docker, with the live copy on Render and Neon |
 
 ### Decisions worth explaining
 
-- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js) and [`broker.js`](web/js/broker.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
+- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js), [`broker.js`](web/js/broker.js) and [`replay.js`](web/js/replay.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
 - **Order matters.** "Stop after a win" depends on which trade came first. Trades logged without a time are placed by their session.
 - **Screenshots live in the database.** Free hosting wipes files saved next to the app on every restart. One database also means one backup.
 - **Broker files are read in the browser.** Only the trades you tick are sent. Each one gets an id worked out from the broker's own number, so loading a file twice changes nothing.
+- **A replay is found, not typed.** Logged times are often missing, or are the time of the exit. The journal follows every moment when price stood at the entry and keeps the path that fits the whole trade.
+- **The stop wins a tie.** When one candle touches both the stop and the target, a what-if counts the stop, because the order can’t be known.
+- **Candles are private.** Market data licences rarely allow sharing, so each person loads their own, from a file or with their own free data key.
 - **The broker is right.** When a file has the real profit, it replaces the estimate and corrects the contract size.
 - **Two devices can't overwrite each other.** Trades, plans and reviews carry a version number, and saving an old version is refused.
 - **Loading a backup is all or nothing.** One damaged trade cancels the whole load.
@@ -81,7 +88,7 @@ cp .env.example .env      # then fill in both values
 docker compose up --build
 ```
 
-Open http://localhost:8000 and create the owner's account with your `SETUP_CODE`. To fill it with demo data, open **Settings** and load [`demo/demo-trades.zip`](demo/demo-trades.zip).
+Open http://localhost:8000 and create the owner's account with your `SETUP_CODE`. To fill it with demo data, open **Settings** and load [`demo/demo-trades.zip`](demo/demo-trades.zip). To try the replay, open **Replay**, then **Candles**, load [`demo/demo-candles.csv`](demo/demo-candles.csv) and watch the XAUUSD trade of 11 May 2026.
 
 To put it online, follow [docs/deploy.md](docs/deploy.md).
 
@@ -98,7 +105,7 @@ The tests erase the database they use, so they only run on one whose name ends i
 
 ## Limits
 
-- Trades come from a file or are typed in. There is no live broker connection, trade replay or AI.
+- Trades come from a file or are typed in. There is no live broker connection or AI.
 - Backtests are recorded here, not run here. Replay the market in your charting tool and log the trades.
 - Without the broker's own number, profit and loss are estimates that leave out spread, commission and swap.
 - Deposits and withdrawals are not tracked, so percent is measured against the starting balance.

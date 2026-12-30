@@ -25,6 +25,7 @@ These steps use Render to run the app and Neon for the database. Both have free 
 - **Forgotten password:** use your recovery code on the login page. The owner can also use the setup code. Both log out every device.
 - **Who can sign up:** on the Settings page, the owner chooses between an invite code, anyone, or nobody. It starts with an invite code.
 - **Keep the setup code and connection string private.** Either one gives full access to the journal.
+- **Candles for replay** come from each person’s own file or own free Twelve Data key. They take about 12 KB a day and are not part of the backup.
 - **Never commit a real backup.** `.gitignore` leaves out ZIP and CSV files, apart from the demo.
 
 ## Settings
