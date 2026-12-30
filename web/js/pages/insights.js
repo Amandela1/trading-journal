@@ -7,14 +7,14 @@ import {fmt, h, hideMoney, maybe, plural, select, tone} from '../ui.js';
 import {viewBar} from '../viewbar.js';
 
 const view = {by: 'emotion'};
-const BY = {emotion: 'How you felt', session: 'Session', setup: 'Setup', confluence: 'What lined up', pair: 'Pair', side: 'Buy or sell', weekday: 'Day of the week', hour: 'Hour', plan: 'Followed the plan', rating: 'Rating'};
+const BY = {emotion: 'How you felt', session: 'Session', setup: 'Setup', confluence: 'What lined up', pair: 'Pair', side: 'Buy or sell', weekday: 'Day of the week', hour: 'Hour', held: 'How long you held', plan: 'Followed the plan', rating: 'Rating'};
 
 const figure = (label, value, note, cls) => h('div', h('dt', label), h('dd', h('b', {class: cls}, value), note ? h('small', note) : null));
 
 function managementPart(results) {
   const m = management(results), fixed = targets(results), actual = results.reduce((x, t) => x + (t.r || 0), 0);
   const body = [h('h2', 'Managing the trade'), h('p.quiet', 'What happened between your entry and your exit')];
-  if (m.unknown.length) body.push(h('p.note', `${plural(m.unknown.length, 'losing or break-even trade')} ${m.unknown.length === 1 ? 'has' : 'have'} no best price yet, so profit you gave back there is not counted. `, h('a', {href: '#/trades'}, 'Open Trades'), ' and choose “Missing the best price” to add them.'));
+  if (m.unknown.length) body.push(h('p.note', `${plural(m.unknown.length, 'losing or break-even trade')} ${m.unknown.length === 1 ? 'has' : 'have'} no best price yet, so profit you gave back there is not counted. `, h('a', {href: '#/trades'}, 'Open Trades'), ' and choose “Missing the best price”, or let ', h('a', {href: '#/replay'}, 'Replay'), ' find them on the chart.'));
   body.push(h('dl.figures', figure('Given back', m.known ? `${fmt.num(m.gaveBack.total)}R` : '—', m.known ? `profit that was there and slipped away, in ${plural(m.gaveBack.n, 'trade')}` : 'needs the best price of each trade', m.gaveBack.total ? 'bad' : ''),
     figure('Left too early', m.missed.n ? `${fmt.num(m.missed.total)}R` : '—', m.missed.n ? `price reached the target without you, in ${plural(m.missed.n, 'trade')}` : 'no trades marked as hitting the target later', m.missed.n ? 'bad' : '')));
   if (m.known >= 3) body.push(h('h3', 'What a fixed take profit would have made'), h('p.quiet', 'Counted only where price is known to have reached it, so the real number may be higher.'),

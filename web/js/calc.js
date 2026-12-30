@@ -29,6 +29,7 @@ export function work(t) {
     rr: dist && t.target !== null ? round2(Math.abs(t.target - t.entry) / dist) : null,
     r: done && dist ? round2(move / dist) : null,
     pnl: !done ? null : money !== null ? round2(money) : dollars ? round2(move * dollars) : null,
+    held: done && t.time && t.ended ? Math.max(0, Math.round((Date.parse(`${t.ended}Z`) - Date.parse(`${t.date}T${t.time}Z`)) / 60_000)) : null,
     pips: done ? Math.round(move / pipSize(t.pair || '') * 10) / 10 || 0 : null,
     outcome: !done ? 'Not closed' : won > 0 ? 'Win' : won < 0 ? 'Loss' : 'Break-even',
   };
@@ -138,6 +139,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const GROUPS = {
   plan: (t) => [t.plan], emotion: (t) => [t.emotion], session: (t) => [t.session], setup: (t) => [t.setup], pair: (t) => [t.pair],
   side: (t) => [{BUY: 'Buy', SELL: 'Sell'}[t.dir]], rating: (t) => [t.rating], weekday: (t) => [WEEKDAYS[new Date(`${t.date}T00:00:00Z`).getUTCDay()]],
+  held: (t) => [t.held === null ? '' : t.held < 15 ? 'Under 15 min' : t.held < 60 ? '15 to 60 min' : t.held < 240 ? '1 to 4 hours' : t.held < 1440 ? '4 to 24 hours' : 'Over a day'],
   hour: (t) => [t.time ? `${t.time.slice(0, 2)}:00` : ''], tag: (t) => t.tags,
   confluence: (t) => t.confluence.length ? t.confluence : [''], month: (t) => [t.date.slice(0, 7)],
 };

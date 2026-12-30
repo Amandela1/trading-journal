@@ -145,7 +145,7 @@ function finish(t, {units, shift, account}) {
   const costs = (t.commission || 0) + (t.swap || 0);
   return {
     date: stamp.slice(0, 10), time: t.clock ? stamp.slice(11, 16) : '', pair: t.pair, dir: t.dir, entry: round(t.entry, 6), exit: t.exit === null ? null : round(t.exit, 6), stop: t.stop || null, target: t.target || null,
-    lots, size, money: t.exit !== null && t.profit !== null ? round(t.profit + costs, 2) : null, account, ref: t.ref || '',
+    ended: t.exit !== null && t.ended ? new Date((t.ended + shift * 60) * 60_000).toISOString().slice(0, 16) : '', lots, size, money: t.exit !== null && t.profit !== null ? round(t.profit + costs, 2) : null, account, ref: t.ref || '',
   };
 }
 
@@ -159,7 +159,7 @@ function fromFills(fills) {
       const part = Math.min(left, p.open);
       p.outValue += part * f.entry; p.out += part; p.open = round(p.open - part, 8); left = round(left - part, 8);
       for (const key of ['profit', 'commission', 'swap']) if (f[key] !== null) p[key] = (p[key] || 0) + f[key];
-      if (!p.open) { trades.push({...p, lots: p.out, exit: p.outValue / p.out}); open.delete(f.pair); }
+      if (!p.open) { trades.push({...p, ended: f.opened, lots: p.out, exit: p.outValue / p.out}); open.delete(f.pair); }
       if (!left) continue;
       open.set(f.pair, {...f, lots: left, open: left, out: 0, outValue: 0, profit: null, commission: null, swap: null});
     } else if (p) {
@@ -183,7 +183,7 @@ export function toTrades(table, map, {shift = 0, account = 'main', units = null,
     const size = figure(row, 'lots'), t = {
       pair: pairName(cell(row, 'pair')), dir: side(cell(row, 'dir').trim()) || (size < 0 ? 'SELL' : size > 0 && map.dir === undefined ? 'BUY' : ''), lots: Math.abs(size), opened: moment(cell(row, 'opened'), order || dates.order), clock: /\d:\d\d|^\d{5}\.\d/.test(cell(row, 'opened')),
       entry: figure(row, 'entry'), exit: perFill ? null : figure(row, 'exit') || null, stop: figure(row, 'stop'), target: figure(row, 'target'),
-      profit: figure(row, 'profit'), commission: figure(row, 'commission'), swap: figure(row, 'swap'), ref: String(cell(row, 'ref')).slice(0, 80),
+      ended: perFill || !/\d:\d\d|^\d{5}\.\d/.test(cell(row, 'closed')) ? null : moment(cell(row, 'closed'), order || dates.order), profit: figure(row, 'profit'), commission: figure(row, 'commission'), swap: figure(row, 'swap'), ref: String(cell(row, 'ref')).slice(0, 80),
     };
     if (!t.pair || !t.dir || !t.lots || !t.entry || t.opened === null || /limit|stop|cancel/i.test(cell(row, 'dir'))) { left += 1; continue; }
     rows.push(t);

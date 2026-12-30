@@ -4,7 +4,8 @@ import {judge} from './rules.js';
 import {addDays, mondayOf, privacy, toast, unitFor} from './ui.js';
 
 export const store = {
-  ready: false, email: '', name: '', role: 'member', has_recovery: true, settings: null, trades: [], days: new Map(), weeks: new Map(), notebook: [],
+  ready: false, email: '', name: '', role: 'member', has_recovery: true, has_feed: false, settings: null, trades: [], days: new Map(), weeks: new Map(), notebook: [],
+  all: [],       // every trade of every account
   real: [],      // every trade except backtests, in order: what the daily rules look at
   results: [],   // the trades of the chosen account
   breaks: new Map(), dayStats: new Map(), account: 'all',
@@ -39,7 +40,12 @@ export function derive() {
   store.dayStats = days;
   const account = chosen();
   store.results = !account ? store.real : account.kind === 'backtest' ? withResults(trades.filter((t) => t.account === account.id)) : store.real.filter((t) => t.account === account.id);
-  for (const id of tests) for (const [key, found] of judge(withResults(trades.filter((t) => t.account === id)), backtestRules()).breaks) store.breaks.set(key, found);
+  store.all = [...store.real];
+  for (const id of tests) {
+    const results = withResults(trades.filter((t) => t.account === id));
+    store.all.push(...results);
+    for (const [key, found] of judge(results, backtestRules()).breaks) store.breaks.set(key, found);
+  }
 }
 
 /** Which rules a trade would break if it were saved as it stands in the form. */

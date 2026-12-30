@@ -55,7 +55,7 @@ const PANELS = {
   }},
   times: {name: 'Where you do best', draw: ({closed, u}) => {
     const list = () => { const groups = breakdown(closed, timesBy, u.value).filter((g) => g.name !== 'Not set'); return groups.length ? groupBars(groups, u) : h('p.quiet', 'Nothing noted for these trades yet.'); };
-    const box = h('div', list()), by = select([['weekday', 'Day of the week'], ['session', 'Session'], ['hour', 'Hour'], ['pair', 'Pair'], ['setup', 'Setup'], ['emotion', 'How you felt']], timesBy, {'aria-label': 'Group by', onchange: () => { timesBy = by.value; box.replaceChildren(list()); }});
+    const box = h('div', list()), by = select([['weekday', 'Day of the week'], ['session', 'Session'], ['hour', 'Hour'], ['held', 'Time held'], ['pair', 'Pair'], ['setup', 'Setup'], ['emotion', 'How you felt']], timesBy, {'aria-label': 'Group by', onchange: () => { timesBy = by.value; box.replaceChildren(list()); }});
     return [by, h('p.quiet', 'Average trade, and how many won'), box];
   }},
   clean: {name: 'Clean days', size: 'span', draw: () => beads(today()) || h('p.quiet', 'Starts with your first trade.')},

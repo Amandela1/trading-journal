@@ -7,9 +7,9 @@ const base = {id: '1', date: '2026-05-01', time: '', pair: 'XAUUSD', dir: 'SELL'
 const make = (changes) => ({...base, ...changes});
 
 test('a winning sell, a losing buy and a break-even', () => {
-  assert.deepEqual(work(base), {bestR: null, risk: 30, rr: 3, r: 3, pnl: 90, pips: 300, done: true, won: 1, outcome: 'Win'});
-  assert.deepEqual(work(make({dir: 'BUY', stop: 3990, target: 4020, exit: 3990})), {bestR: null, risk: 30, rr: 2, r: -1, pnl: -30, pips: -100, done: true, won: -1, outcome: 'Loss'});
-  assert.deepEqual(work(make({exit: 4000})), {bestR: null, risk: 30, rr: 3, r: 0, pnl: 0, pips: 0, done: true, won: 0, outcome: 'Break-even'});
+  assert.deepEqual(work(base), {bestR: null, risk: 30, rr: 3, r: 3, pnl: 90, pips: 300, done: true, won: 1, held: null, outcome: 'Win'});
+  assert.deepEqual(work(make({dir: 'BUY', stop: 3990, target: 4020, exit: 3990})), {bestR: null, risk: 30, rr: 2, r: -1, pnl: -30, pips: -100, done: true, won: -1, held: null, outcome: 'Loss'});
+  assert.deepEqual(work(make({exit: 4000})), {bestR: null, risk: 30, rr: 3, r: 0, pnl: 0, pips: 0, done: true, won: 0, held: null, outcome: 'Break-even'});
 });
 
 test('unfinished trades have no result and stay out of the totals', () => {
@@ -71,4 +71,10 @@ test('the dashboard summary', () => {
   assert.deepEqual([days.get('2026-05-01').n, days.get('2026-05-01').wins, days.get('2026-05-01').r, days.get('2026-05-07').open], [2, 1, 2, 1]);
   assert.deepEqual(running(results.filter((t) => t.done), usd).map((t) => [t.sum, t.below]), [[90, 0], [60, -30], [60, -30], [30, -60], [0, -90]]);
   assert.deepEqual([summary([], usd).total, summary([], usd).winRate, summary([], usd).bestDay], [0, null, null]);
+});
+
+test('how long a trade was held', () => {
+  const trades = withResults([make({time: '10:00', ended: '2026-05-01T10:40'}), make({id: '2', time: '10:00', ended: '2026-05-03T09:00'}), make({id: '3'})]);
+  assert.deepEqual(trades.map((t) => t.held).sort((a, b) => a - b), [null, 40, 2820]);
+  assert.deepEqual(breakdown(trades, 'held').map((g) => g.name).sort(), ['15 to 60 min', 'Not set', 'Over a day']);
 });

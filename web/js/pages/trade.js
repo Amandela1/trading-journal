@@ -29,7 +29,7 @@ export function tradePage(id) {
   const f = {
     date: input('date', t.date), time: input('time', t.time), pair: input('text', t.pair, {maxLength: 20, list: 'pairs', autocapitalize: 'characters', autocomplete: 'off'}),
     dir: select([['', 'Choose'], ['SELL', 'Sell'], ['BUY', 'Buy']], t.dir), entry: input('number', t.entry), stop: input('number', t.stop), target: input('number', t.target),
-    lots: input('number', t.lots), size: input('number', t.size ?? pointValue(t.pair)), exit: input('number', t.exit), best: input('number', t.best),
+    lots: input('number', t.lots), size: input('number', t.size ?? pointValue(t.pair)), exit: input('number', t.exit), ended: input('datetime-local', t.ended), best: input('number', t.best),
     session: select([['', 'Choose'], 'Asian', 'London', 'London/NY Overlap', 'New York'], t.session), emotion: select([['', 'Choose'], 'Calm', 'Confident', 'Anxious', 'FOMO', 'Revenge', 'Bored'], t.emotion),
     plan: select([['', 'Choose'], 'Yes', 'Partially', 'No'], t.plan), rating: select([['', 'Choose'], 'A+', 'A', 'B', 'C', 'D'], t.rating),
     setup: select([['', 'None'], ...new Set([...s.setups.map((x) => x.name), t.setup].filter(Boolean))], t.setup),
@@ -48,7 +48,7 @@ export function tradePage(id) {
   const read = () => {
     const out = {id: current?.id, images: [...images], confluence: picked(confluence), tags: picked(tags), scenario: scenario.value === NOT_PLANNED ? '' : scenario.value};
     for (const key of ['entry', 'stop', 'target', 'exit', 'lots', 'size', 'best', 'money']) out[key] = numberIn(f[key]);
-    for (const key of ['date', 'time', 'pair', 'dir', 'session', 'emotion', 'plan', 'rating', 'setup', 'stop_move', 'hit_later', 'reason', 'mistakes', 'lesson', 'url', 'account']) out[key] = f[key].value.trim();
+    for (const key of ['date', 'time', 'pair', 'dir', 'session', 'emotion', 'plan', 'rating', 'setup', 'stop_move', 'hit_later', 'reason', 'mistakes', 'lesson', 'url', 'account', 'ended']) out[key] = f[key].value.trim();
     out.pair = out.pair.toUpperCase();
     return out;
   };
@@ -120,10 +120,10 @@ export function tradePage(id) {
     h('div', h('h3', 'What lined up'), confluence), field('In your own words', f.reason),
     h('div', field('Chart screenshots', h('input', {type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, onchange: (e) => { upload(e.target.files); e.target.value = ''; }}), 'Or paste one with Ctrl+V'), shots)),
   h('section.sheet.stack', h('h2', 'When it closes'), h('p.quiet', 'Leave this empty while the trade is open.'), h('div.grid.two', field('Exit', f.exit), field('Best price it reached', f.best, 'The furthest it went your way before you were out')),
-    h('div.grid.two', field('Real result in dollars, if you know it', f.money, 'From your broker, after costs. Empty means it is worked out from the lots')),
+    h('div.grid.two', field('When it closed', f.ended), field('Real result in dollars, if you know it', f.money, 'From your broker, after costs. Empty means it is worked out from the lots')),
     after, h('details', h('summary', 'More details'), h('div.grid', field('Session', f.session), field('Rating', f.rating), field('$ per point, 1 lot', f.size), field('TradingView link', f.url)))),
   message, h('div.actions', saveButton, button('Close without saving', () => { if (unsaved.mayLeave()) history.length > 1 ? history.back() : go('#/today'); }), current ? removeButton : null));
   after.append(h('div.grid.two', field('Did you move the stop?', f.stop_move), field('Did price hit your target after you were out?', f.hit_later)), h('div', h('h3', 'What went wrong, if anything'), tags), h('div.grid.two', field('More about the mistake', f.mistakes), field('What did it teach you?', f.lesson)));
   drawScenarios(); drawShots(); update();
-  return h('div.page', h('header.title', h('h1', current ? `${current.pair}, ${shortDay(current.date)}` : 'Log a trade')), form, h('datalist', {id: 'pairs'}, ['XAUUSD', 'NAS100', 'XAGUSD', 'EURUSD', 'GBPUSD'].map((p) => h('option', {value: p}))));
+  return h('div.page', h('header.title', h('h1', current ? `${current.pair}, ${shortDay(current.date)}` : 'Log a trade'), current?.dir ? h('a.btn2', {href: `#/replay/${current.id}`}, 'Replay this trade') : null), form, h('datalist', {id: 'pairs'}, ['XAUUSD', 'NAS100', 'XAGUSD', 'EURUSD', 'GBPUSD'].map((p) => h('option', {value: p}))));
 }
