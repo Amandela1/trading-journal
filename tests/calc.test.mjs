@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {breakdown, curve, lotSize, stats, withResults, work} from '../web/js/calc.js';
 
-const base = {id: '1', date: '2026-05-01', time: '', pair: 'XAUUSD', dir: 'SELL', entry: 4000, stop: 4010, target: 3970, exit: 3970, lots: 0.03, size: 100, plan: 'Yes', emotion: 'Calm', session: 'London', confluence: ['EMA', 'Trend', 'News']};
+const base = {id: '1', date: '2026-05-01', time: '', pair: 'XAUUSD', dir: 'SELL', entry: 4000, stop: 4010, target: 3970, exit: 3970, lots: 0.03, size: 100, plan: 'Yes', emotion: 'Calm', session: 'London', confluence: ['EMA', 'Trend', 'News'], tags: [], best: null};
 const make = (changes) => ({...base, ...changes});
 
 test('a winning sell, a losing buy and a break-even', () => {
-  assert.deepEqual(work(base), {risk: 30, rr: 3, r: 3, pnl: 90, outcome: 'Win'});
-  assert.deepEqual(work(make({dir: 'BUY', stop: 3990, target: 4020, exit: 3990})), {risk: 30, rr: 2, r: -1, pnl: -30, outcome: 'Loss'});
-  assert.deepEqual(work(make({exit: 4000})), {risk: 30, rr: 3, r: 0, pnl: 0, outcome: 'Break-even'});
+  assert.deepEqual(work(base), {bestR: null, risk: 30, rr: 3, r: 3, pnl: 90, outcome: 'Win'});
+  assert.deepEqual(work(make({dir: 'BUY', stop: 3990, target: 4020, exit: 3990})), {bestR: null, risk: 30, rr: 2, r: -1, pnl: -30, outcome: 'Loss'});
+  assert.deepEqual(work(make({exit: 4000})), {bestR: null, risk: 30, rr: 3, r: 0, pnl: 0, outcome: 'Break-even'});
 });
 
 test('unfinished trades have no result and stay out of the totals', () => {

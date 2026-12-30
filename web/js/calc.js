@@ -9,7 +9,9 @@ export function work(t) {
   const dollars = t.lots && t.size ? t.lots * t.size : null;
   const closed = Boolean(t.dir) && t.exit !== null && dist > 0;
   const move = closed ? (t.dir === 'BUY' ? 1 : -1) * (t.exit - t.entry) : null;
+  const best = dist && t.dir && t.best ? (t.dir === 'BUY' ? 1 : -1) * (t.best - t.entry) / dist : null;
   return {
+    bestR: best === null ? null : round2(Math.max(best, 0, closed ? move / dist : 0)),
     risk: dist && dollars ? round2(dist * dollars) : null,
     rr: dist && t.target !== null ? round2(Math.abs(t.target - t.entry) / dist) : null,
     r: closed ? round2(move / dist) : null,
@@ -30,21 +32,26 @@ function missing(t) {
   return Object.keys(needed).filter((name) => needed[name] === null || needed[name] === '');
 }
 
+// Trades logged without a time are placed by when their session opens in East Africa, so a day's trades stay in order.
+const SESSION_HOUR = {Asian: 3, London: 10, 'London/NY Overlap': 15.5, 'New York': 16.5};
+export const hourOf = (t) => t.time ? Number(t.time.slice(0, 2)) + Number(t.time.slice(3)) / 60 : SESSION_HOUR[t.session] ?? 12;
+
 /** Trades in date order, with results, limited to one pair or period. `from` is a date like 2026-01-31. */
 export function withResults(trades, {pair = '', from = ''} = {}) {
   return trades
     .filter((t) => (!pair || t.pair === pair) && (!from || t.date >= from))
     .map((t) => { const w = work(t); return {...t, ...w, score: processScore(t, w.rr), missing: missing(t)}; })
-    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    .sort((a, b) => a.date.localeCompare(b.date) || hourOf(a) - hourOf(b));
 }
 
 /** Closed trades with the running total in R and how far it sits below its peak. */
 export function curve(results) {
-  let total = 0, peak = 0;
+  let total = 0, money = 0, peak = 0;
   return results.filter((t) => t.r !== null).map((t, i) => {
     total = round2(total + t.r);
+    money = round2(money + (t.pnl || 0));
     peak = Math.max(peak, total);
-    return {...t, i: i + 1, total, drawdown: round2(total - peak)};
+    return {...t, i: i + 1, total, money, drawdown: round2(total - peak)};
   });
 }
 
@@ -65,12 +72,17 @@ export function stats(results) {
   };
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const GROUPS = {
-  plan: (t) => [t.plan], emotion: (t) => [t.emotion], session: (t) => [t.session],
+  plan: (t) => [t.plan], emotion: (t) => [t.emotion], session: (t) => [t.session], setup: (t) => [t.setup], pair: (t) => [t.pair],
+  side: (t) => [{BUY: 'Buy', SELL: 'Sell'}[t.dir]], rating: (t) => [t.rating], weekday: (t) => [WEEKDAYS[new Date(`${t.date}T00:00:00Z`).getUTCDay()]],
+  tag: (t) => t.tags,
   confluence: (t) => t.confluence.length ? t.confluence : [''], month: (t) => [t.date.slice(0, 7)],
 };
 
-/** Closed trades grouped by plan, emotion, session, confluence or month. */
+/** Closed trades grouped by one thing, such as the session or the setup. */
+export const round = round2;
+
 export function breakdown(results, by) {
   const groups = new Map();
   for (const t of results) {

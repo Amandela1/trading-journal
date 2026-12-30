@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark light">
+<meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 <title>Trading journal</title>
 <link rel="icon" href="icons/favicon.png">
@@ -18,203 +18,45 @@
 <p class="starting" id="starting" role="status">Opening your journal…</p>
 
 <main class="entry" id="entry" hidden>
-  <h1>Trading journal</h1>
-  <form class="card stack" id="login-form" hidden>
-    <h2>Log in</h2>
-    <label>Email<input id="login-email" type="email" autocomplete="username" required></label>
-    <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
-    <p class="bad" id="login-message" role="alert"></p>
-    <button class="btn" type="submit">Log in</button>
-    <button class="link" type="button" id="forgot">Forgot your password?</button>
-  </form>
-  <form class="card stack" id="setup-form" hidden>
-    <h2 id="setup-title">Create your account</h2>
-    <p class="sub">The setup code is the SETUP_CODE saved in your server’s settings. It proves the journal is yours.</p>
-    <label>Setup code<input id="setup-code" type="password" autocomplete="off" required></label>
-    <label>Email<input id="setup-email" type="email" autocomplete="username" required></label>
-    <label>New password, 12 characters or more<input id="setup-password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
-    <p class="bad" id="setup-message" role="alert"></p>
-    <button class="btn" type="submit" id="setup-save">Create account</button>
-    <button class="link" type="button" id="back-to-login">Back to log in</button>
-  </form>
+  <div class="welcome">
+    <h1>Trade your plan. Prove it here.</h1>
+    <p>A journal that knows your rules, tells you when to stop, and shows what breaking them costs.</p>
+    <div class="beads" aria-hidden="true"><i class="full traded"></i><i class="full"></i><i class="full traded"></i><i class="full traded"></i><i class="full"></i><i class="full"></i><i class="full traded"></i><i class="full"></i><i class="full traded"></i><i class="full"></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="sheet" id="entry-form"></div>
 </main>
 
-<main class="app" id="app" hidden>
-  <header class="top">
-    <div>
-      <h1>Trading journal</h1>
-      <p class="lead">Total result is <b data-stat="totalR" data-format="r">—</b> over <b data-stat="n" data-format="int">—</b> closed trades. Trades that followed your plan made <b data-stat="planR" data-format="r">—</b>. All the others made <b data-stat="offR" data-format="r">—</b>.</p>
-    </div>
-    <div class="controls">
-      <select id="period" aria-label="Period"><option value="">All time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
-      <select id="pair" aria-label="Pair"><option value="">All pairs</option></select>
-      <button class="btn2" type="button" id="open-account">Account and backup</button>
-      <button class="btn" type="button" id="new-trade">Log a trade</button>
-    </div>
-  </header>
-
-  <section class="card" id="empty" hidden>
-    <h2>No trades yet</h2>
-    <p class="sub">Load a backup to bring your old trades in, or log your first one.</p>
-    <button class="btn2" type="button" id="empty-load">Load a backup</button>
-  </section>
-
-  <section class="card" id="editor" hidden aria-labelledby="form-title">
-    <h2 id="form-title">Log a trade</h2>
-    <p class="sub">Leave the exit empty while the trade is still open. Come back and add it when it closes.</p>
-    <form id="trade-form" novalidate>
-      <div class="fields">
-        <label>Date<input id="f-date" type="date" required></label>
-        <label>Time<input id="f-time" type="time"></label>
-        <label>Pair<input id="f-pair" list="pairs" autocomplete="off" autocapitalize="characters" maxlength="20" required></label>
-        <label>Side<select id="f-dir"><option value=""></option><option value="SELL">Sell</option><option value="BUY">Buy</option></select></label>
-        <label>Entry<input id="f-entry" type="number" step="any" min="0" inputmode="decimal" required></label>
-        <label>Stop loss<input id="f-stop" type="number" step="any" min="0" inputmode="decimal"></label>
-        <label>Take profit<input id="f-target" type="number" step="any" min="0" inputmode="decimal"></label>
-        <label>Exit<input id="f-exit" type="number" step="any" min="0" inputmode="decimal"></label>
-        <label>Lots<input id="f-lots" type="number" step="any" min="0" inputmode="decimal"></label>
-        <label>$ per point, 1 lot<input id="f-size" type="number" step="any" min="0" inputmode="decimal"></label>
-        <label>Session<select id="f-session"><option value=""></option><option>Asian</option><option>London</option><option>London/NY Overlap</option><option>New York</option></select></label>
-        <label>Rating<select id="f-rating"><option value=""></option><option>A+</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
-        <label class="half">Followed plan?<select id="f-plan"><option value=""></option><option>Yes</option><option>Partially</option><option>No</option></select></label>
-        <label class="half">How you felt<select id="f-emotion"><option value=""></option><option>Calm</option><option>Confident</option><option>Anxious</option><option>FOMO</option><option>Revenge</option><option>Bored</option></select></label>
-        <fieldset class="all" id="f-confluence">
-          <legend>Confluence</legend>
-          <div class="tags">
-            <label><input type="checkbox" value="Liquidity Sweep">Liquidity Sweep</label>
-            <label><input type="checkbox" value="Break of Structure">Break of Structure</label>
-            <label><input type="checkbox" value="Change of Character">Change of Character</label>
-            <label><input type="checkbox" value="Fair Value Gap">Fair Value Gap</label>
-            <label><input type="checkbox" value="Order Block">Order Block</label>
-            <label><input type="checkbox" value="Support/Resistance">Support/Resistance</label>
-            <label><input type="checkbox" value="EMA">EMA</label>
-            <label><input type="checkbox" value="Trend">Trend</label>
-            <label><input type="checkbox" value="Opening Candle">Opening Candle</label>
-            <label><input type="checkbox" value="News">News</label>
-          </div>
-        </fieldset>
-        <label class="all">Why you took it<textarea id="f-reason" maxlength="10000"></textarea></label>
-        <label class="half">Mistakes<textarea id="f-mistakes" maxlength="10000"></textarea></label>
-        <label class="half">Lesson<textarea id="f-lesson" maxlength="10000"></textarea></label>
-        <label class="all">TradingView link<input id="f-url" type="url" inputmode="url" placeholder="https://" maxlength="500"></label>
-        <label class="all">Add chart screenshots, or paste one here with Ctrl+V<input id="f-files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
-        <div class="all shots" id="f-shots"></div>
+<div class="app" id="app" hidden>
+  <nav class="side" aria-label="Pages">
+    <a class="brand" href="#/today">Trading journal</a>
+    <a class="btn" href="#/trade/new">Log a trade</a>
+    <a href="#/today" data-page="today">Today</a>
+    <a href="#/calendar" data-page="calendar">Calendar</a>
+    <a href="#/trades" data-page="trades">Trades</a>
+    <a href="#/insights" data-page="insights">Insights</a>
+    <a href="#/week" data-page="week">Weekly review</a>
+    <a href="#/playbook" data-page="playbook">Playbook</a>
+    <a href="#/rules" data-page="rules">My rules</a>
+    <a href="#/settings" data-page="settings">Settings</a>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+  <nav class="bottom" aria-label="Pages">
+    <a href="#/today" data-page="today">Today</a>
+    <a href="#/calendar" data-page="calendar">Calendar</a>
+    <a class="log" href="#/trade/new" aria-label="Log a trade">+</a>
+    <a href="#/insights" data-page="insights">Insights</a>
+    <details id="more">
+      <summary>More</summary>
+      <div>
+        <a href="#/trades" data-page="trades">Trades</a>
+        <a href="#/week" data-page="week">Weekly review</a>
+        <a href="#/playbook" data-page="playbook">Playbook</a>
+        <a href="#/rules" data-page="rules">My rules</a>
+        <a href="#/settings" data-page="settings">Settings</a>
       </div>
-      <datalist id="pairs"><option value="XAUUSD"><option value="NAS100"><option value="XAGUSD"></datalist>
-      <div class="preview" id="preview"></div>
-      <p id="form-message" role="alert"></p>
-      <div class="actions">
-        <button class="btn" type="submit" id="save">Save trade</button>
-        <button class="btn2" type="button" id="cancel">Close without saving</button>
-        <button class="btn2 bad" type="button" id="delete" hidden>Delete trade</button>
-      </div>
-    </form>
-  </section>
-
-  <section class="kpis" aria-label="Headline numbers">
-    <div class="card"><span>Net P&amp;L</span><b data-stat="pnl" data-format="usd">—</b><span class="sub">estimated, before broker costs</span></div>
-    <div class="card"><span>Win rate</span><b data-stat="winRate" data-format="pct">—</b><span class="sub"><span data-stat="wins" data-format="int">—</span> wins, <span data-stat="be" data-format="int">—</span> break-even, <span data-stat="losses" data-format="int">—</span> losses</span></div>
-    <div class="card"><span>Average per trade</span><b data-stat="avgR" data-format="r">—</b><span class="sub">1R is what you risk to your stop</span></div>
-    <div class="card"><span>Profit factor</span><b data-stat="profitFactor" data-format="num">—</b><span class="sub">R won for each R lost</span></div>
-    <div class="card"><span>Worst drawdown</span><b data-stat="drawdown" data-format="r">—</b><span class="sub">largest fall from a peak</span></div>
-    <div class="card"><span>Average process score</span><b data-stat="score" data-format="int">—</b><span class="sub">out of 100</span></div>
-  </section>
-
-  <section class="card"><h2>Equity curve</h2><p class="sub">Running total in R, trade by trade</p><div class="plot tall" id="equity"></div></section>
-
-  <section class="two">
-    <div class="card"><h2>Did you follow your plan?</h2><p class="sub">Average R per trade, win rate and closed trades</p><div class="bars" id="by-plan"></div></div>
-    <div class="card"><h2>How you felt</h2><p class="sub">Average R per trade, win rate and closed trades</p><div class="bars" id="by-emotion"></div></div>
-    <div class="card"><h2>Session</h2><p class="sub">Average R per trade, win rate and closed trades</p><div class="bars" id="by-session"></div></div>
-    <div class="card"><h2>Confluence</h2><p class="sub">A trade counts once under each confluence it had</p><div class="bars" id="by-confluence"></div></div>
-    <div class="card"><h2>Month by month</h2><p class="sub">Total R per month with trades</p><div class="plot" id="by-month"></div></div>
-    <div class="card"><h2>Dollars at risk per trade</h2><p class="sub">Between <span data-stat="minRisk" data-format="risk">—</span> and <span data-stat="maxRisk" data-format="risk">—</span>. Even bars mean steady risk.</p><div class="plot" id="risk"></div></div>
-  </section>
-
-  <section class="two">
-    <div class="card">
-      <h2>Before you enter</h2>
-      <p class="sub">Built from the rules in your own trade notes</p>
-      <div class="checks" id="checklist">
-        <label><input type="checkbox">Daily and 4H bias agree with this trade</label>
-        <label><input type="checkbox">Liquidity has been taken, and the last 4H candle isn’t against me</label>
-        <label><input type="checkbox">Structure has shifted, confirmed by a candle close</label>
-        <label><input type="checkbox">Price has pulled back and given an entry candle</label>
-        <label><input type="checkbox">EMA 50 and EMA 200 support the direction</label>
-        <label><input type="checkbox">I feel calm, and I’m not chasing a move or news</label>
-      </div>
-      <p class="verdict" id="verdict" role="status">Not every rule is met yet.</p>
-    </div>
-    <div class="card" id="calculator">
-      <h2>Position size</h2>
-      <p class="sub">For gold, assuming 100 oz per lot</p>
-      <div class="fields pairs">
-        <label>Account ($)<input id="c-account" type="number" inputmode="decimal" min="0" step="any"></label>
-        <label>Risk (%)<input id="c-percent" type="number" inputmode="decimal" min="0" step="any" value="1"></label>
-        <label>Entry<input id="c-entry" type="number" inputmode="decimal" min="0" step="any"></label>
-        <label>Stop loss<input id="c-stop" type="number" inputmode="decimal" min="0" step="any"></label>
-      </div>
-      <div class="size" id="size" role="status"></div>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>Charts and lessons</h2>
-    <p class="sub">Your latest reviews. Select a chart to open its trade.</p>
-    <div class="reviews" id="reviews"></div>
-    <div class="actions"><button class="btn2" type="button" id="more">Show all</button></div>
-  </section>
-
-  <section class="card">
-    <h2>Every trade</h2>
-    <p class="sub">Select a date to open, edit or finish a trade</p>
-    <div class="scroll" tabindex="0" role="region" aria-label="Every trade">
-      <table>
-        <thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>Outcome</th><th class="r">Result (R)</th><th class="r">P&amp;L</th><th class="r">Risk</th><th class="r">Planned R:R</th><th class="r">Process</th><th>Plan</th><th>Felt</th><th>Data check</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <details>
-    <summary>How each number is worked out</summary>
-    <ul>
-      <li>Result in R is the move from entry to exit, divided by the distance from entry to your logged stop.</li>
-      <li>P&amp;L and risk use the “$ per point, 1 lot” saved on each trade: 100 for gold, 5,000 for silver, and 1 for NAS100 unless you change it. They leave out spread, commission and swap.</li>
-      <li>Win rate counts break-even trades as trades, so it is wins divided by all closed trades.</li>
-      <li>Process score gives 40 points for following the plan (20 for partially), 20 for being calm or confident, 20 for three or more confluences (10 for two) and 20 for a planned R:R of 2 or more.</li>
-      <li>Trades with no direction, stop or exit stay in the table but are left out of every total.</li>
-    </ul>
-  </details>
-</main>
-
-<div class="toast card" id="toast" role="status" hidden><b id="toast-text"></b><button class="btn2" type="button" id="undo">Undo</button></div>
-
-<dialog id="account" aria-labelledby="account-title">
-  <div class="dialog-top"><h2 id="account-title">Account and backup</h2><button class="btn2" type="button" id="close-account">Close</button></div>
-  <p class="sub" id="account-email"></p>
-  <p class="bad" id="account-message" role="alert"></p>
-  <h3>Backup</h3>
-  <p class="sub">The ZIP has every trade and screenshot, plus a table that opens in Excel. Download one often, and keep it somewhere private.</p>
-  <p><a class="btn" href="/api/backup" download>Download a backup</a></p>
-  <label>Load a backup (ZIP or CSV)<input id="load-file" type="file" accept=".zip,.csv"></label>
-  <p id="load-message" role="status"></p>
-  <h3>Recently deleted</h3>
-  <div id="deleted"></div>
-  <h3>Password</h3>
-  <form class="stack" id="password-form">
-    <label>Current password<input id="password-current" type="password" autocomplete="current-password" required></label>
-    <label>New password, 12 characters or more<input id="password-new" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
-    <p id="password-message" role="status"></p>
-    <button class="btn2" type="submit">Change password</button>
-  </form>
-  <h3>This device</h3>
-  <button class="btn2" type="button" id="logout">Log out</button>
-</dialog>
-
-<dialog class="viewer" id="viewer" aria-label="Chart screenshot">
-  <button class="btn" type="button" id="viewer-close">Close</button>
-  <img id="viewer-image" alt="Chart screenshot, select to zoom">
-</dialog>
+    </details>
+  </nav>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
 </body>
 </html>
