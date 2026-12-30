@@ -1,5 +1,5 @@
 """Writes demo/demo-trades.zip: made-up trades with drawn charts, ready for "Load a backup".
-Also writes demo/demo-candles.csv: made-up candles around one of those trades, ready for the Replay page.
+Also writes demo/demo-candles.csv: a month of made-up candles that starts around one of those trades, for the Replay and Backtest pages.
 
 Run from the project folder: python demo/make_demo.py
 """
@@ -92,7 +92,7 @@ def management(rng: random.Random, sign: int, entry: float, risk: float, planned
 
 
 def candles(rng: random.Random, trade: dict) -> str:
-    """A week of five-minute candles that pass through the trade's entry and end at its target."""
+    """A month of five-minute candles. They pass through the trade's entry, reach its target and then wander on."""
     entry, target, risk = trade["entry"], trade["target"], abs(trade["entry"] - trade["stop"])
     sign = 1 if trade["dir"] == "BUY" else -1
     opened = dt.datetime.fromisoformat(f"{trade['date']}T{trade['time']}+03:00").astimezone(dt.UTC)
@@ -110,6 +110,16 @@ def candles(rng: random.Random, trade: dict) -> str:
             if moment.weekday() < 5:
                 lines.append(f"{int(moment.timestamp())},{price:.2f},{high:.2f},{low:.2f},{close:.2f}")
             price, moment = close, moment + step
+    wander, home, drift = random.Random(23), price, 0.0
+    for i in range(24 * 288):
+        if i % 60 == 0:  # a new push every five hours, pulled gently back to where it started
+            drift = wander.gauss(0, risk * 0.03) - (price - home) * 0.0015
+        close = price + drift + wander.gauss(0, risk * 0.09)
+        high, low = max(price, close) + abs(wander.gauss(0, risk * 0.05)), min(price, close) - abs(wander.gauss(0, risk * 0.05))
+        if moment.weekday() < 5:
+            lines.append(f"{int(moment.timestamp())},{price:.2f},{high:.2f},{low:.2f},{close:.2f}")
+            price = close
+        moment += step
     return "\n".join(lines) + "\n"
 
 
