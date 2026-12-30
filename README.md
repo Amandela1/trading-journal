@@ -63,7 +63,7 @@ flowchart LR
 
 ### Decisions worth explaining
 
-- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js), [`broker.js`](web/js/broker.js), [`replay.js`](web/js/replay.js) and [`backtest.js`](web/js/backtest.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
+- **The rules engine has no page code in it.** [`web/js/rules.js`](web/js/rules.js), [`insights.js`](web/js/insights.js), [`calc.js`](web/js/calc.js), [`broker.js`](web/js/broker.js), [`replay.js`](web/js/replay.js), [`backtest.js`](web/js/backtest.js) and [`tradingview.js`](web/js/tradingview.js) are pure functions, so the numbers are tested on their own. The form uses the same engine to warn before a trade is saved.
 - **Order matters.** "Stop after a win" depends on which trade came first. Trades logged without a time are placed by their session.
 - **Screenshots live in the database.** Free hosting wipes files saved next to the app on every restart. One database also means one backup.
 - **Broker files are read in the browser.** Only the trades you tick are sent. Each one gets an id worked out from the broker's own number, so loading a file twice changes nothing.

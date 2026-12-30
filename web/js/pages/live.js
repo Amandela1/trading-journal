@@ -1,6 +1,6 @@
-import {oandaSymbol} from '../calc.js';
 import {dayStatus} from '../rules.js';
 import {store, today} from '../store.js';
+import {chartZone, oandaSymbol} from '../tradingview.js';
 import {h, select} from '../ui.js';
 import {rulesStrip} from './dashboard.js';
 import {checkBeforeTrade} from './day.js';
@@ -12,7 +12,7 @@ let pair = '';
 function chart(symbol) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches, {theme, timezone} = store.settings, emas = store.backtests[0]?.state.view.emas || [50, 200];
   const wanted = {
-    symbol, interval: '15', timezone, theme: theme === 'system' ? (dark ? 'dark' : 'light') : theme, style: '1', autosize: true, width: '100%', height: '100%',
+    symbol, interval: '15', timezone: chartZone(timezone, Math.floor(Date.now() / 60_000)), theme: theme === 'system' ? (dark ? 'dark' : 'light') : theme, style: '1', autosize: true, width: '100%', height: '100%',
     allow_symbol_change: true, hide_side_toolbar: innerWidth < 700, hide_top_toolbar: false, hide_legend: false, hide_volume: true, withdateranges: innerWidth >= 700, save_image: true,
     studies: emas.map((length) => ({id: 'MAExp@tv-basicstudies', inputs: {length}})),
   };
