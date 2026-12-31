@@ -1,3 +1,4 @@
+import {fullScreen} from '../fullscreen.js';
 import {oandaSymbol} from '../markets.js';
 import {pairChoices} from '../pairbox.js';
 import {dayStatus} from '../rules.js';
@@ -25,14 +26,14 @@ export function livePage() {
   const date = today(), pairs = pairChoices(), status = dayStatus(store.dayStats.get(date), store.settings.rules, store.days.get(date)?.planned, date);
   if (!pairs.some(([name]) => name === pair)) pair = pairs[0][0];
   const tools = status.state === 'clear' ? checkBeforeTrade(status.left, pair) : null;
-  const box = h('div.live'), open = h('a.btn2', {target: '_blank', rel: 'noopener'}, 'Open in TradingView');
+  const box = h('div.live'), full = fullScreen(box), close = full.toggle('btn2.small.if-filling'), open = h('a.btn2', {target: '_blank', rel: 'noopener'}, 'Open in TradingView');
   const draw = () => {
     const symbol = oandaSymbol(pair);
     open.href = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(symbol)}`;
-    box.replaceChildren(chart(symbol), h('p.credit', h('a', {href: `https://www.tradingview.com/symbols/${symbol.replace(':', '-')}/`, target: '_blank', rel: 'noopener'}, 'Chart by TradingView'), ', prices from OANDA. The candle here moves about every 5 seconds. On TradingView itself it moves about once a second, so time your entry there.'));
+    box.replaceChildren(chart(symbol), h('div.foot', h('p.credit', h('a', {href: `https://www.tradingview.com/symbols/${symbol.replace(':', '-')}/`, target: '_blank', rel: 'noopener'}, 'Chart by TradingView'), ', prices from OANDA. The candle here moves about every 5 seconds. On TradingView itself it moves about once a second, so time your entry there.'), close));
   };
   const choose = select(pairs.map(([name, label]) => [name, label ? `${name}, ${label}` : name]), pair, {'aria-label': 'Pair', onchange: () => { pair = choose.value; draw(); tools?.usePair(pair); }});
   draw();
-  return h('div.page.board', h('header.title', h('div', h('h1', 'Live chart'), h('p.quiet', 'The market now, next to your rules')), h('div.actions', choose, open, h('a.btn', {href: '#/trade/new'}, 'Log a trade'))),
+  return h('div.page.board', h('header.title', h('div', h('h1', 'Live chart'), h('p.quiet', 'The market now, next to your rules')), h('div.actions', choose, full.toggle(), open, h('a.btn', {href: '#/trade/new'}, 'Log a trade'))),
     rulesStrip(), box, tools);
 }

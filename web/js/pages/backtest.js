@@ -2,6 +2,7 @@ import {api} from '../api.js';
 import {advance, ema, emaAt, enter, keyLevels, kindOf, leave, next, problem, toTrade, worth} from '../backtest.js';
 import {breakdown, lotSize, running, summary, withResults} from '../calc.js';
 import {equity, groupBars} from '../charts.js';
+import {fullScreen} from '../fullscreen.js';
 import {aboutLot, pointValue} from '../markets.js';
 import {bucket, group, lasted, minuteOf, offsetAt, STEPS, tradingDay, unpack, wallOf} from '../replay.js';
 import {dayStatus, judge} from '../rules.js';
@@ -343,12 +344,14 @@ function player(saved, all, source) {
   const keys = (event) => {
     if (!page.isConnected) { removeEventListener('keydown', keys); return; }
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input, select, textarea, .handle, dialog')) return;
-    if (event.key === ' ' && !event.target.closest?.('button, a, summary')) { event.preventDefault(); play.click(); } else if (event.key === 'ArrowRight') { event.preventDefault(); ahead.click(); } else if (event.key === 'b') begin('BUY'); else if (event.key === 's') begin('SELL'); else if (event.key === 'Escape' && draft) { draft = null; drawTrade(); show(); }
+    if (event.key === ' ' && !event.target.closest?.('button, a, summary')) { event.preventDefault(); play.click(); } else if (event.key === 'ArrowRight') { event.preventDefault(); ahead.click(); } else if (event.key === 'b') begin('BUY'); else if (event.key === 's') begin('SELL'); else if (event.key === 'Escape' && draft) { event.preventDefault(); draft = null; drawTrade(); show(); }
   };
   const leaving = () => { if (document.hidden) { stop(); sync(); } };
   addEventListener('keydown', keys); document.addEventListener('visibilitychange', leaving);
 
-  page.append(h('div.stage', h('div.deck', h('div.head', frames, h('div.when', clock, state)), box, h('div.controls', play, ahead, pace, jumps), live, trouble, h('p.credit', h('a', {href: 'https://www.tradingview.com/', target: '_blank', rel: 'noopener'}, 'TradingView Lightweight Charts™'), ' © 2026 TradingView, Inc. When one candle holds both your stop and your target, the stop counts.')), h('aside.stack', panel)), results);
+  const stage = h('div.stage'), full = fullScreen(stage, 'the panel');
+  stage.append(h('div.deck', h('div.head', frames, h('div.when', clock, state), h('div.actions', full.side, full.toggle('btn2.small'))), box, h('div.controls', play, ahead, pace, jumps), live, trouble, h('p.credit', h('a', {href: 'https://www.tradingview.com/', target: '_blank', rel: 'noopener'}, 'TradingView Lightweight Charts™'), ' © 2026 TradingView, Inc. When one candle holds both your stop and your target, the stop counts.')), h('aside.stack', panel));
+  page.append(stage, results);
   drawLooks(); drawResults();
   import('../candlechart.js').then(({candleChart}) => {
     if (!page.isConnected) return;

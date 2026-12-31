@@ -27,6 +27,7 @@ A trading journal that knows your rules. It tells you when to stop for the day, 
 - **Live chart:** TradingView's chart with OANDA prices, your moving averages and drawing tools, next to the answer to "may I trade now?" and your lot size.
 - **Trade replay:** six candle sizes, four speeds, and it pauses by itself when you get in and out. It can fill in the best price, the times and whether your target was hit later, for one trade or for all of them.
 - **Backtesting:** buy and sell now or at a price, pull the stop and target on the chart, skip to the London or New York open, moving averages, the high and low of the day and week before, and results for each run.
+- **Full screen:** a button or the F key gives the live chart, a replay or a backtest the whole screen, with the trade panel beside it when you want it.
 - **Accounts:** real money, demo, prop firm challenges with their targets and loss limits, and backtests that stay out of the real numbers.
 - **Today:** the plan before trading, the trades you will take, a checklist, a lot-size calculator that never risks more than your limit, and a three-question review.
 - **Daily journal and calendar:** every day's result, trades, plan and review, with a total for each week.

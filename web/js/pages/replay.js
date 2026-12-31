@@ -1,6 +1,7 @@
 import {api} from '../api.js';
 import {candleTable, knowsZone, packDays, readCandles} from '../candlefile.js';
 import {readRows} from '../files.js';
+import {fullScreen} from '../fullscreen.js';
 import {bucket, group, lasted, locate, measure, minuteOf, offsetAt, simulate, STEPS, unpack, wallOf} from '../replay.js';
 import {saveTrade, store} from '../store.js';
 import {addDays, attempt, button, day, field, fmt, go, h, input, longDay, maybe, numberIn, plural, select, shortDay, side, toast, tone} from '../ui.js';
@@ -163,9 +164,11 @@ function player(t, all) {
   addEventListener('keydown', keys);
 
   drawJumps();
-  page.append(h('div.stage', h('div.deck', h('div.head', frames, h('div.when', clock, state)), box, h('div.controls', h('button.btn2.step', {type: 'button', 'aria-label': 'One candle back', onclick: () => nextBar(-1)}, '‹'), play, h('button.btn2.step', {type: 'button', 'aria-label': 'One candle on', onclick: () => nextBar(1)}, '›'), pace, jumps), live, h('p.credit', h('a', {href: 'https://www.tradingview.com/', target: '_blank', rel: 'noopener'}, 'TradingView Lightweight Charts™'), ' © 2026 TradingView, Inc. Prices can differ a little from your broker’s.')),
-    h('aside.stack', story)));
-  story.append(h('section.panel', h('h2', 'Watch it again'), h('p', entryAt === null ? 'Your entry was not found in these candles.' : 'It starts three hours before your entry, with everything after it hidden. It pauses by itself when you get in and when you get out.'), h('p.quiet', 'Space plays and pauses. The arrow keys move one candle.'), h('div.actions', button('Skip to the end of the trade', () => jump(exitAt ?? fine.length - 1), 'link'))), entryAt === null ? marksPanel() : '');
+  const stage = h('div.stage'), full = fullScreen(stage, 'the notes');
+  stage.append(h('div.deck', h('div.head', frames, h('div.when', clock, state), h('div.actions', full.side, full.toggle('btn2.small'))), box, h('div.controls', h('button.btn2.step', {type: 'button', 'aria-label': 'One candle back', onclick: () => nextBar(-1)}, '‹'), play, h('button.btn2.step', {type: 'button', 'aria-label': 'One candle on', onclick: () => nextBar(1)}, '›'), pace, jumps), live, h('p.credit', h('a', {href: 'https://www.tradingview.com/', target: '_blank', rel: 'noopener'}, 'TradingView Lightweight Charts™'), ' © 2026 TradingView, Inc. Prices can differ a little from your broker’s.')),
+    h('aside.stack', story));
+  page.append(stage);
+  story.append(h('section.panel', h('h2', 'Watch it again'), h('p', entryAt === null ? 'Your entry was not found in these candles.' : 'It starts three hours before your entry, with everything after it hidden. It pauses by itself when you get in and when you get out.'), h('p.quiet', 'Space plays and pauses. The arrow keys move one candle. F fills the screen.'), h('div.actions', button('Skip to the end of the trade', () => jump(exitAt ?? fine.length - 1), 'link'))), entryAt === null ? marksPanel() : '');
   import('../candlechart.js').then(({candleChart}) => {
     if (!page.isConnected) return;
     draws = candleChart(box, {digits});
