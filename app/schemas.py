@@ -59,6 +59,12 @@ class TradeFields(BaseModel):
     money: Result | None = None
     ended: str = Field("", pattern=r"^$|^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])T([01]\d|2[0-3]):[0-5]\d$")
 
+    @field_validator("confluence")
+    @classmethod
+    def _todays_name(cls, value: list[str]) -> list[str]:
+        """Backups made before the name changed still say Change of Character."""
+        return ["MSS" if name == "Change of Character" else name for name in value]
+
     @field_validator("confluence", "tags")
     @classmethod
     def _no_repeats(cls, value: list[str]) -> list[str]:

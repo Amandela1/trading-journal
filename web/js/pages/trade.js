@@ -5,7 +5,7 @@ import {lotValue, pairBox} from '../pairbox.js';
 import {check, chosen, deleteTrade, homeOf, now, restoreTrade, saveTrade, store, TESTS, today} from '../store.js';
 import {area, attempt, button, field, fmt, go, h, hideMoney, input, numberIn, select, shortDay, toast, tone, unsaved} from '../ui.js';
 
-const CONFLUENCE = ['Liquidity Sweep', 'Break of Structure', 'Change of Character', 'Fair Value Gap', 'Order Block', 'Support/Resistance', 'EMA', 'Trend', 'Opening Candle', 'News'];
+const CONFLUENCE = ['Liquidity Sweep', 'Break of Structure', 'MSS', 'Fair Value Gap', 'Order Block', 'Support/Resistance', 'EMA', 'Trend', 'Opening Candle', 'News'];
 const NOT_PLANNED = 'Not in my plan';
 
 const pills = (options, chosen) => h('div.pills', [...new Set([...options, ...chosen])].map((o) => h('label', input('checkbox', o, {checked: chosen.includes(o)}), h('span', o))));

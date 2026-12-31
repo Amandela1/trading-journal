@@ -46,7 +46,7 @@ SETTINGS = {
     "reminders": ["One good trade is a good day.", "Boring is what it feels like when it works."],
 }
 MISTAKES = {"Partially": ["Entered before confirmation", "Break-even too early"], "No": ["Chased a missed entry", "Traded the news", "Traded to win it back"]}
-CONFLUENCE = ["Liquidity Sweep", "Break of Structure", "Change of Character", "Fair Value Gap", "Order Block", "Support/Resistance", "EMA", "Trend"]
+CONFLUENCE = ["Liquidity Sweep", "Break of Structure", "MSS", "Fair Value Gap", "Order Block", "Support/Resistance", "EMA", "Trend"]
 
 
 def chart(rng: random.Random, sign: int, entry: float, stop: float, target: float, exit_: float) -> bytes:

@@ -107,3 +107,15 @@ def test_security_headers_and_static_files(anon):
     assert anon.get("/api/me").headers["cache-control"] == "no-store"
     for path in ("/app/config.py", "/../app/config.py", "/.env", "/openapi.json", "/docs"):
         assert anon.get(path).status_code == 404
+
+
+def test_older_trades_and_backups_get_the_name_mss(client, trade):
+    from alembic import command
+    from alembic.config import Config
+    first = client.post("/api/trades", json=trade | {"confluence": ["EMA", "Change of Character", "MSS"]}).json()
+    assert first["confluence"] == ["EMA", "MSS"]
+    config = Config("alembic.ini")
+    command.downgrade(config, "0005")
+    assert client.get("/api/trades").json() == [first | {"confluence": ["EMA", "Change of Character"]}]
+    command.upgrade(config, "head")
+    assert client.get("/api/trades").json() == [first]
