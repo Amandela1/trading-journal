@@ -69,7 +69,7 @@ export function tradePage(id) {
     const broken = v.date && v.entry ? check(v) : [];
     alarm.hidden = !broken.length;
     alarm.replaceChildren(h('b', broken.length === 1 ? 'This breaks a rule' : `This breaks ${broken.length} rules`), h('ul', broken.map((b) => h('li', hideMoney(b.text)))),
-      !current && v.exit === null && s.warnings.length ? h('details', h('summary', 'Is this one of these?'), h('ul', s.warnings.map((x) => h('li', x)))) : null);
+      ...(!current && v.exit === null && s.warnings.length ? [h('details', h('summary', 'Is this one of these?'), h('ul', s.warnings.map((x) => h('li', x))))] : []));
     after.hidden = v.exit === null;
   };
   const drawShots = () => shots.replaceChildren(...images.map((image, i) => h('figure', h('button.pic', {type: 'button', onclick: () => viewer(image)}, h('img', {src: `/api/screenshots/${image}`, alt: `Chart screenshot ${i + 1}`})),

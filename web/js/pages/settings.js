@@ -20,9 +20,9 @@ function signups() {
   const draw = (site) => {
     const message = h('p.bad', {role: 'alert'}), change = (body) => attempt(mode, message, async () => draw(await api('PUT', '/site', body)));
     const mode = select([['invite', 'People with my invite code'], ['open', 'Anyone with the link'], ['closed', 'Nobody']], site.signup, {onchange: () => change({signup: mode.value})});
-    box.replaceChildren(h('p', plural(site.users, 'account'), ' so far. Everyone sees only their own trades.'), field('Who can sign up?', mode),
+    box.replaceChildren(...[h('p', plural(site.users, 'account'), ' so far. Everyone sees only their own trades.'), field('Who can sign up?', mode),
       site.signup === 'invite' ? h('div.code', h('b', site.invite_code), button('Copy', () => navigator.clipboard.writeText(site.invite_code).then(() => toast('Invite code copied.'))), button('Make a new code', () => change({signup: 'invite', new_code: true}))) : null,
-      site.signup === 'open' ? h('p.note', 'Anyone who finds this address can make an account and use your storage. Switch back if you see names you don’t know.') : null, message);
+      site.signup === 'open' ? h('p.note', 'Anyone who finds this address can make an account and use your storage. Switch back if you see names you don’t know.') : null, message].filter(Boolean));
   };
   api('GET', '/site').then(draw, (error) => box.replaceChildren(h('p.bad', error.message)));
   return block('Sign-up', 'Only you can see this', box);
